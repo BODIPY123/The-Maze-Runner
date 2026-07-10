@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>息壤演算 · 移动迷宫</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; background: radial-gradient(circle at 50% -10%, #16203a, #070a11 70%);
+    color:#d8dee9; font-family:"Microsoft YaHei","PingFang SC",sans-serif;
+    display:flex; flex-direction:column; align-items:center; padding:8px; user-select:none; min-height:100vh; }
+  #topbar { width:100%; max-width:1160px; display:flex; justify-content:space-between; align-items:center; padding:2px 6px; }
+  h1 { font-size:18px; margin:4px 0; letter-spacing:3px; color:#7fd1ff; text-shadow:0 0 14px #2b6cff88; }
+  #topbar .tb { display:flex; gap:8px; }
+  .tbtn { background:#1a2540; color:#cfe0ff; border:1px solid #33436a; border-radius:6px; padding:6px 12px; cursor:pointer; font-size:13px; }
+  .tbtn:hover { background:#243458; border-color:#4d86ff; }
+  #wrap { display:flex; gap:12px; align-items:flex-start; justify-content:center; flex-wrap:wrap; }
+  .col { width:272px; height:532px; display:flex; flex-direction:column; gap:10px; }
+  #game { background:#0f1420; border:2px solid #2b3348; border-radius:8px; box-shadow:0 0 34px #0009; transition:filter .3s linear;
+    width:528px; height:528px; max-width:96vw; touch-action:none; }
+  .panel { background:linear-gradient(180deg,#151c2b,#111725); border:1px solid #263049; border-radius:8px; padding:10px 12px; font-size:13px; line-height:1.6; flex-shrink:0; }
+  .panel.grow { flex:1 1 auto; min-height:0; overflow-y:auto; }
+  .ph { font-size:12px; color:#7fd1ff; letter-spacing:1px; margin-bottom:7px; border-bottom:1px solid #263049; padding-bottom:5px; display:flex; justify-content:space-between; position:sticky; top:0; background:#131a28; }
+  .bar { height:12px; border-radius:6px; background:#1c2740; overflow:hidden; margin:3px 0 7px; box-shadow:inset 0 1px 2px #0006; }
+  .bar > i { display:block; height:100%; transition:width .2s; }
+  .k { color:#8fa3c4; }
+  .lbl { display:flex; justify-content:space-between; font-size:12px; }
+  #log { font-size:12px; color:#9fb0cc; line-height:1.7; }
+  .keys { margin:6px 0; }
+  .keys span { display:inline-block; width:22px; height:22px; border-radius:50%; margin-right:7px; vertical-align:middle; border:2px solid #0006; transition:.3s; }
+  .qz { font-size:12px; padding:5px 0; border-bottom:1px dashed #263049; }
+  .qz.done { color:#3fce6a; }
+  .qbar { height:6px; background:#1c2740; border-radius:3px; overflow:hidden; margin-top:3px; }
+  .qbar>i{ display:block; height:100%; background:#4d86ff; }
+  #bagGrid { display:flex; flex-wrap:wrap; max-height:150px; overflow-y:auto; }
+  .item { display:inline-flex; flex-direction:column; align-items:center; width:56px; margin:4px; padding:6px 2px; background:#101726; border:1px solid #2a3552; border-radius:6px; cursor:pointer; transition:.15s; }
+  .item:hover{ border-color:#4d86ff; background:#16223a; transform:translateY(-2px); }
+  .item.place{ border-color:#3a5a7a; }
+  .item .ic{ font-size:22px; pointer-events:none; } .item .nm{ font-size:10px; color:#9fb0cc; pointer-events:none; } .item .ct{ font-size:11px; color:#ffd27f; pointer-events:none; }
+  #collGrid { display:flex; flex-wrap:wrap; gap:5px; max-height:104px; overflow-y:auto; }
+  .coll { display:inline-flex; align-items:center; gap:3px; padding:3px 7px; background:#1a1230; border:1px solid #3a2a5a; border-radius:12px; cursor:pointer; font-size:11px; color:#d6bcff; transition:.15s; }
+  .coll:hover{ background:#251a45; border-color:#c264ff; }
+  .coll b{ color:#e8d4ff; }
+  .panel::-webkit-scrollbar, #bagGrid::-webkit-scrollbar, #collGrid::-webkit-scrollbar{ width:6px; }
+  .panel::-webkit-scrollbar-thumb, #bagGrid::-webkit-scrollbar-thumb, #collGrid::-webkit-scrollbar-thumb{ background:#2b3348; border-radius:3px; }
+  #controls { margin-top:10px; width:100%; max-width:1160px; background:#101726; border:1px solid #263049; border-radius:8px; padding:9px 14px; font-size:12px; color:#9fb0cc; text-align:center; letter-spacing:.5px; }
+  #controls b { color:#7fd1ff; }
+  /* 触屏控制 */
+  #touch { display:none; width:100%; max-width:1160px; margin-top:10px; justify-content:space-between; align-items:flex-end; gap:10px; }
+  #touch.on { display:flex; }
+  .pad { display:grid; grid-template-columns:repeat(3,54px); grid-template-rows:repeat(3,54px); gap:6px; }
+  .acts { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; align-content:flex-end; max-width:230px; }
+  .tb2 { min-width:54px; height:54px; border-radius:12px; background:#1a2540; border:1px solid #33436a; color:#cfe0ff; font-size:20px;
+    display:flex; align-items:center; justify-content:center; touch-action:none; user-select:none; cursor:pointer; padding:0 6px; }
+  .tb2:active { background:#2b6cff; border-color:#4d86ff; }
+  .tb2.big { min-width:66px; height:66px; font-size:16px; }
+  .tb2.empty { background:transparent; border:0; pointer-events:none; }
+  #shop, #overlay, #start, #pause, #talent {
+    position:fixed; inset:0; background:rgba(6,8,14,.94);
+    display:none; align-items:center; justify-content:center; z-index:10; backdrop-filter:blur(2px); padding:12px; }
+  #start { display:flex; }
+  #shopBox, #ovBox, #stBox, #pauseBox, #talentBox { background:linear-gradient(180deg,#161d2d,#0f1420); border:1px solid #2f3b58; border-radius:10px; padding:22px 26px; width:400px; max-width:94vw; box-shadow:0 0 44px #000b; text-align:center; max-height:90vh; overflow-y:auto; }
+  #shopBox h2, #ovBox h2, #stBox h2, #pauseBox h2, #talentBox h2 { margin:0 0 14px; color:#ffd27f; font-size:17px; }
+  #shopBox, #shopList { text-align:left; }
+  .buy { display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px dashed #2a3552; }
+  .buy button, #ovBox button, #pauseBox button { background:#2b6cff; color:#fff; border:0; border-radius:5px; padding:7px 14px; cursor:pointer; font-size:13px; margin:5px 4px 0; }
+  .buy button { padding:5px 11px; margin:0; font-size:12px; }
+  .buy button:hover, #ovBox button:hover, #pauseBox button:hover { background:#4d86ff; }
+  .close { margin-top:12px; background:#444 !important; }
+  .quit { background:#7a3040 !important; } .quit:hover{ background:#9c3a4e !important; }
+  .hint { font-size:11px; color:#6f7f9c; }
+  .tag { color:#ffd27f; }
+  .diffbtn, .talentbtn { display:block; width:100%; text-align:left; margin:9px 0; padding:14px 16px; border:1px solid #33436a; border-radius:8px; background:#182238; color:#d8dee9; cursor:pointer; font-size:13px; line-height:1.6; transition:.15s; }
+  .diffbtn:hover, .talentbtn:hover { background:#20304e; border-color:#4d86ff; transform:translateX(3px); }
+  .diffbtn b, .talentbtn b { color:#7fd1ff; font-size:14px; }
+  /* 响应式：窄屏堆叠 */
+  @media (max-width: 900px) {
+    #wrap { flex-direction:column; align-items:center; }
+    .col { width:96vw; max-width:528px; height:auto; }
+    .panel.grow { flex:none; }
+    #log { max-height:120px; overflow-y:auto; }
+    #controls { display:none; }
+    h1 { font-size:16px; letter-spacing:2px; }
+  }
+</style>
+</head>
+<body>
+<div id="topbar">
+  <h1>息壤演算 · 移动迷宫</h1>
+  <div class="tb">
+    <button class="tbtn" onclick="togglePause()">⏸ 暂停</button>
+    <button class="tbtn" onclick="quitGame()">🏠 退出</button>
+  </div>
+</div>
+
+<div id="wrap">
+  <div class="col">
+    <div class="panel" id="charPanel"></div>
+    <div class="panel"><div class="ph"><span>🎒 背包</span><span class="hint" id="bagCap"></span></div><div id="bagGrid"></div></div>
+    <div class="panel"><div class="ph">💎 藏品（点击查看效果）</div><div id="collGrid"></div></div>
+    <div class="panel grow"><div class="ph">📋 今日任务</div><div id="quests"></div></div>
+  </div>
+
+  <canvas id="game" width="528" height="528"></canvas>
+
+  <div class="col">
+    <div class="panel" id="statusPanel"></div>
+    <div class="panel" id="vitals"></div>
+    <div class="panel grow"><div class="ph">📜 记录</div><div id="log"></div></div>
+  </div>
+</div>
+
+<div id="controls">
+  移动 <b>WASD</b> · 攻击 <b>J</b>/左键 · 交互 <b>空格</b>/右键 · 道具 <b>1</b>💊 <b>2</b>💣 · 商店 <b>B</b> · 放炮塔 <b>T</b> · 放滑索 <b>Z</b> · 站锚点长按 <b>H</b> 回城 · 暂停 <b>P/Esc</b>
+</div>
+
+<div id="touch">
+  <div class="pad">
+    <div class="tb2 empty"></div>
+    <div class="tb2" data-mv="0,-1">▲</div>
+    <div class="tb2 empty"></div>
+    <div class="tb2" data-mv="-1,0">◀</div>
+    <div class="tb2" id="btnZip">🪢</div>
+    <div class="tb2" data-mv="1,0">▶</div>
+    <div class="tb2 empty"></div>
+    <div class="tb2" data-mv="0,1">▼</div>
+    <div class="tb2 empty"></div>
+  </div>
+  <div class="acts">
+    <div class="tb2" id="btnMed">💊</div>
+    <div class="tb2" id="btnBomb">💣</div>
+    <div class="tb2" id="btnTurret">🔫</div>
+    <div class="tb2" id="btnShop">🏪</div>
+    <div class="tb2" id="btnInteract">✋</div>
+    <div class="tb2 big" id="btnRecall">回城</div>
+    <div class="tb2 big" id="btnAttack">⚔️</div>
+  </div>
+</div>
+
+<div id="start"><div id="stBox">
+  <h2>选择难度</h2>
+  <button class="diffbtn" onclick="startGame('easy')">
+    <b>🌱 新手</b><br>白天充裕(120s)、夜晚短(30s)，怪物较弱，基地更耐打，灾害伤害低。适合熟悉玩法。
+  </button>
+  <button class="diffbtn" onclick="startGame('hard')">
+    <b>🔥 困难</b><br>白天紧张(75s)、夜晚漫长(45s)，怪物强、夜袭波数多、灾害致命。硬核体验。
+  </button>
+</div></div>
+
+<div id="pause"><div id="pauseBox">
+  <h2>⏸ 已暂停</h2>
+  <div class="hint">休整一下，回来继续。</div>
+  <div><button onclick="togglePause()">▶ 继续</button>
+  <button class="quit" onclick="quitGame()">退出到主菜单</button></div>
+</div></div>
+
+<div id="talent"><div id="talentBox">
+  <h2 id="talentTitle">⬆️ 升级！选择一个天赋</h2>
+  <div id="talentList"></div>
+</div></div>
+
+<div id="shop"><div id="shopBox">
+  <h2>🏪 基地商店</h2>
+  <div id="shopList"></div>
+  <button class="close" onclick="closeShop()">关闭 (B)</button>
+</div></div>
+
+<div id="overlay"><div id="ovBox">
+  <h2 id="ovTitle"></h2>
+  <div id="ovText"></div>
+  <button onclick="restart()">重新选择难度</button>
+</div></div>
+
+<script>
+// ================= 常量 =================
+const TILE=44, GRID=12, W=TILE*GRID, KEYS_NEEDED=3, AI_INTERVAL=220;
+const HOLD_MS=700, BASE_ZIP={x:7,y:6};
+const canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
+const COLORS=['red','green','yellow'];
+const KEYINFO={ red:{n:'红钥匙',c:'#e0453f'}, green:{n:'绿钥匙',c:'#3fce6a'}, yellow:{n:'黄钥匙',c:'#e8c53f'} };
+const IS_TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+
+const DIFFS={
+  easy:{ name:'新手', day:120, night:30, monHp:0.7, monAtk:0.7, nHp:1.5, nAtk:2, baseHP:150,
+         rubbleDmg:6, waterDmg:6, blizzardDmg:5, trapDmg:6, coldChance:0.12, nightWildChance:0.15,
+         awayFactor:0.5, raid:(d)=>1+Math.floor(d/3) },
+  hard:{ name:'困难', day:75, night:45, monHp:1.2, monAtk:1.1, nHp:2, nAtk:3, baseHP:100,
+         rubbleDmg:12, waterDmg:12, blizzardDmg:10, trapDmg:12, coldChance:0.2, nightWildChance:0.25,
+         awayFactor:1, raid:(d)=>2+Math.floor(d/2) }
+};
+let diff;
+
+const TYPES={
+  base:{name:'主基地',bg:'#141d30',res:null},
+  forest:{name:'密林',bg:'#122419',res:'木材',emoji:'🌲'},
+  mine:{name:'矿场',bg:'#26200f',res:'金属',emoji:'🪨'},
+  snow:{name:'雪原',bg:'#1e2833',res:'晶体',emoji:'❄️'},
+  water:{name:'武陵水域',bg:'#0f2434',res:'水样',emoji:'💧'},
+  ruins:{name:'遗迹',bg:'#241a24',res:'遗物',emoji:'🏺'},
+  keyroom:{name:'钥匙房',bg:'#2a2210',res:'遗物',emoji:'🗝️'},
+  boss:{name:'BOSS房',bg:'#2a0f1a',res:null}
+};
+
+const COLLECTIBLES=[
+  {id:'scope',n:'战术目镜',ic:'🔭',d:'攻击 +3/层'},{id:'mag',n:'高能弹匣',ic:'🧨',d:'攻击 +5/层'},
+  {id:'fury',n:'狂怒芯片',ic:'💢',d:'攻击 +12%/层（乘算）'},{id:'armor',n:'强化装甲',ic:'🛡️',d:'生命上限 +25/层'},
+  {id:'drone',n:'采集无人机',ic:'🚁',d:'采集 +1/层'},{id:'vamp',n:'吸血尖刺',ic:'🩸',d:'命中回血 15%/层'},
+  {id:'crit',n:'暴击核心',ic:'🎯',d:'暴击率 +15%/层'},{id:'thorns',n:'反伤力场',ic:'🌵',d:'受击反弹 4/层'},
+  {id:'regen',n:'再生血清',ic:'💗',d:'每秒回血 +2/层'},{id:'blade',n:'回旋刀刃',ic:'🌀',d:'攻击命中四周敌人'},
+  {id:'overclock',n:'过载电池',ic:'🔋',d:'炮塔伤害 +4/层'},
+];
+const CMAP=Object.fromEntries(COLLECTIBLES.map(c=>[c.id,c]));
+
+const TALENT_POOL=[
+  {id:'hp',n:'🛡️ 钢筋铁骨',d:'生命上限 +25',apply:()=>state.tal.maxhp+=25},
+  {id:'hp2',n:'❤️ 强健体魄',d:'生命上限 +40 并回满',apply:()=>{state.tal.maxhp+=40; state._heal=true;}},
+  {id:'atk',n:'🗡️ 利刃',d:'攻击 +4',apply:()=>state.tal.atk+=4},
+  {id:'atkpct',n:'🔥 狂暴',d:'攻击 +15%',apply:()=>state.tal.atkPct+=0.15},
+  {id:'crit',n:'🎯 致命一击',d:'暴击率 +12%',apply:()=>state.tal.crit+=0.12},
+  {id:'vamp',n:'🩸 嗜血',d:'命中回血 +12%',apply:()=>state.tal.vamp+=0.12},
+  {id:'regen',n:'💗 再生',d:'每秒回血 +3',apply:()=>state.tal.regen+=3},
+  {id:'thorns',n:'🌵 荆棘护体',d:'受击反弹 +5',apply:()=>state.tal.thorns+=5},
+  {id:'gather',n:'⛏️ 采集专家',d:'采集 +1',apply:()=>state.tal.gather+=1},
+  {id:'turret',n:'🔧 军火升级',d:'炮塔伤害 +4',apply:()=>state.tal.turret+=4},
+  {id:'aoe',n:'🌀 回旋斩',d:'攻击命中四周全部敌人',apply:()=>state.tal.aoe=true},
+];
+
+const ITEMS={
+  medkit:{n:'医疗包',ic:'💊',place:false,d:'回复 40 生命'},
+  bomb:{n:'炸弹',ic:'💣',place:false,d:'对当前板块全体造成 40 伤害'},
+  turret:{n:'炮塔',ic:'🔫',place:true,d:'放置后自动攻击附近敌人'},
+  zipline:{n:'滑索',ic:'🪢',place:true,d:'在野外架设回城锚点'},
+};
+const BAG_CAP=14;
+
+// ================= 状态 =================
+let state=null, boards, timerAcc, aiAcc, last;
+
+function initState(mode){
+  return {
+    mode, day:1, phase:'day', timeLeft:diff.day,
+    baseHP:diff.baseHP, baseHPMax:diff.baseHP,
+    player:{ macro:4, x:6, y:6, dir:'down', hp:100, maxhp:100, atk:8, gather:1,
+             lifesteal:0, crit:0, thorns:0, regen:0, aoe:false, flash:0,
+             level:1, xp:0, xpNext:20 },
+    bonus:{atk:0,maxhp:0}, build:{}, turretBonus:0,
+    tal:{maxhp:0,atk:0,atkPct:0,crit:0,vamp:0,regen:0,thorns:0,gather:0,turret:0,aoe:false},
+    bag:{medkit:2, zipline:1, turret:1}, banked:{}, trip:{},
+    tokens:0, keys:{red:false,green:false,yellow:false},
+    ziplineAnchor:null, hHoldStart:null, dragItem:null,
+    raid:null, over:false, win:false, paused:false, talentPick:false,
+    pendingTalents:0, talentChoices:[], _heal:false,
+    quests:[], dayStats:{kills:0, gathered:0},
+    log:['你降落在息壤中枢。基地已有滑索站，去野外架设滑索锚点，站到锚点上长按 H 回城。'],
+    fireFX:[], floaters:[], telegraphs:[], shake:0, swing:null, light:1,
+  };
+}
+function recompute(){
+  const b=state.build, t=state.tal, p=state.player, prevMax=p.maxhp||100;
+  let atk=8+state.bonus.atk+3*(b.scope||0)+5*(b.mag||0)+t.atk;
+  atk=Math.round(atk*(1+0.12*(b.fury||0)+t.atkPct));
+  p.atk=atk;
+  p.maxhp=100+state.bonus.maxhp+25*(b.armor||0)+t.maxhp;
+  const dm=p.maxhp-prevMax; if(dm>0) p.hp+=dm; if(p.hp>p.maxhp)p.hp=p.maxhp;
+  p.gather=1+(b.drone||0)+t.gather;
+  p.lifesteal=0.15*(b.vamp||0)+t.vamp;
+  p.crit=Math.min(0.9,0.15*(b.crit||0)+t.crit);
+  p.thorns=4*(b.thorns||0)+t.thorns;
+  p.regen=2*(b.regen||0)+t.regen;
+  p.aoe=(b.blade||0)>0||t.aoe;
+  state.turretBonus=4*(b.overclock||0)+t.turret;
+}
+
+// ================= 升级 / 天赋 =================
+function giveXP(n){
+  const p=state.player; p.xp+=n; addFloat(p.x,p.y,'+'+n+'xp','#7fd1ff');
+  while(p.xp>=p.xpNext){
+    p.xp-=p.xpNext; p.level++; p.xpNext=Math.round(p.xpNext*1.4)+10;
+    state.pendingTalents++;
+    log('⬆️ 升级到 Lv.'+p.level+'！选择一个天赋。');
+    addFloat(p.x,p.y,'LEVEL UP','#ffd27f'); state.shake=8;
+  }
+  maybeOpenTalent();
+}
+function maybeOpenTalent(){
+  if(state.pendingTalents>0 && !state.talentPick && !state.over) openTalent();
+}
+function openTalent(){
+  state.talentPick=true;
+  const pool=TALENT_POOL.slice(); shuffle(pool);
+  state.talentChoices=pool.slice(0,3);
+  document.getElementById('talentTitle').textContent=`⬆️ Lv.${state.player.level} 升级！选择天赋（剩余 ${state.pendingTalents}）`;
+  document.getElementById('talentList').innerHTML=state.talentChoices.map((t,i)=>
+    `<button class="talentbtn" onclick="pickTalent(${i})"><b>${t.n}</b><br>${t.d}</button>`).join('');
+  document.getElementById('talent').style.display='flex';
+}
+function pickTalent(i){
+  const t=state.talentChoices[i]; if(!t) return;
+  t.apply(); recompute();
+  if(state._heal){ state.player.hp=state.player.maxhp; state._heal=false; }
+  log('习得天赋【'+t.n+'】。');
+  state.pendingTalents--; state.talentPick=false;
+  document.getElementById('talent').style.display='none';
+  if(state.pendingTalents>0) openTalent();
+  last=performance.now(); render();
+}
+
+// ================= 板块生成 =================
+function macroRC(i){ return [Math.floor(i/3), i%3]; }
+function neighbor(i,dir){
+  let [r,c]=macroRC(i);
+  if(dir==='up')r--; if(dir==='down')r++; if(dir==='left')c--; if(dir==='right')c++;
+  if(r<0||r>2||c<0||c>2) return -1; return r*3+c;
+}
+function emptyTiles(macro){
+  const t=Array.from({length:GRID},()=>Array(GRID).fill('floor'));
+  for(let i=0;i<GRID;i++){ t[0][i]='wall'; t[11][i]='wall'; t[i][0]='wall'; t[i][11]='wall'; }
+  if(neighbor(macro,'up')>=0){ t[0][5]='gate'; t[0][6]='gate'; }
+  if(neighbor(macro,'down')>=0){ t[11][5]='gate'; t[11][6]='gate'; }
+  if(neighbor(macro,'left')>=0){ t[5][0]='gate'; t[6][0]='gate'; }
+  if(neighbor(macro,'right')>=0){ t[5][11]='gate'; t[6][11]='gate'; }
+  return t;
+}
+function makeBase(){ const t=emptyTiles(4); t[6][6]='core'; t[5][6]='shop';
+  return {type:'base',tiles:t,enemies:[],turrets:[],water:false,mechClock:0}; }
+function scatterWalls(t){
+  for(let n=0;n<10;n++){ const x=2+Math.floor(Math.random()*8),y=2+Math.floor(Math.random()*8);
+    if((x>=5&&x<=6)||(y>=5&&y<=6))continue; t[y][x]='wall'; }
+}
+function makeBoard(type,macro){
+  const t=emptyTiles(macro); scatterWalls(t); const enemies=[]; let water=false;
+  if(type==='water'){ water=Math.random()<0.5;
+    for(let n=0;n<14;n++){ const x=2+Math.floor(Math.random()*8),y=2+Math.floor(Math.random()*8);
+      if((x>=5&&x<=6)||(y>=5&&y<=6))continue; t[y][x]='water'; } }
+  const resCount=type==='keyroom'?2:4;
+  for(let n=0;n<resCount;n++) placeOn(t,'res');
+  const monN={forest:3,mine:4,snow:3,water:3,ruins:3,keyroom:2}[type]||3;
+  for(let n=0;n<monN;n++){ const p=freeTile(t);
+    if(p) enemies.push(mkEnemy(p.x,p.y,type==='keyroom'&&n===0?'boss':'mob')); }
+  if(type==='ruins'){ placeOn(t,'chest'); placeOn(t,'chest'); placeOn(t,'trap'); placeOn(t,'trap'); placeOn(t,'trap'); }
+  return {type,tiles:t,enemies,turrets:[],water,mechClock:0};
+}
+function makeKeyRoom(macro,color){
+  const b=makeBoard('keyroom',macro); b.keyColor=color; placeOn(b.tiles,'key'); return b;
+}
+function makeBossRoom(macro){
+  const t=emptyTiles(macro);
+  const enemies=[mkEnemy(6,4,'finalboss')];
+  return {type:'boss',tiles:t,enemies,turrets:[],water:false,mechClock:0};
+}
+function placeOn(t,mark){ const p=freeTile(t); if(p) t[p.y][p.x]=mark; }
+function freeTile(t){ for(let i=0;i<60;i++){ const x=2+Math.floor(Math.random()*8),y=2+Math.floor(Math.random()*8);
+  if(t[y][x]==='floor') return {x,y}; } return null; }
+function mkEnemy(x,y,kind){
+  let hp,atk;
+  if(kind==='finalboss'){ hp=400; atk=18; }
+  else if(kind==='boss'){ hp=80; atk=10; }
+  else { hp=20+Math.floor(Math.random()*20); atk=4+Math.floor(Math.random()*3); }
+  hp=Math.round(hp*diff.monHp); atk=Math.max(1,Math.round(atk*diff.monAtk));
+  const e={x,y,hp,maxhp:hp,atk,kind,lastHit:0,mv:0,raid:false,buffed:false,flash:0};
+  if(kind==='finalboss'){ e.castCd=2500; e.castStep=0; }
+  return e;
+}
+function generateDay(){
+  boards=new Array(9); boards[4]=makeBase();
+  const corners=[0,2,6,8].slice(); shuffle(corners);
+  const pool=['forest','mine','snow','water','ruins'];
+  const remaining=COLORS.filter(c=>!state.keys[c]);
+  const cornerAssign={};
+  if(remaining.length>0) remaining.forEach((color,i)=>{ if(corners[i]!=null) cornerAssign[corners[i]]=color; });
+  let bossSlot=-1;
+  if(remaining.length===0){ const outs=[0,1,2,3,5,6,7,8]; bossSlot=outs[Math.floor(Math.random()*outs.length)]; }
+  [0,1,2,3,5,6,7,8].forEach(m=>{
+    if(m===bossSlot) boards[m]=makeBossRoom(m);
+    else if(cornerAssign[m]) boards[m]=makeKeyRoom(m,cornerAssign[m]);
+    else boards[m]=makeBoard(pool[Math.floor(Math.random()*pool.length)],m);
+  });
+}
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } }
+
+// ================= 移动 / 战斗 / 交互 =================
+function board(){ return boards[state.player.macro]; }
+function passable(t){ return t!=='wall'&&t!=='rubble'&&t!=='vine'&&!(t==='water'&&board().water); }
+function addRes(bag,name,n){ bag[name]=(bag[name]||0)+n; }
+function gridPix(v){ return v*TILE+TILE/2; }
+function addFloat(gx,gy,text,color){ state.floaters.push({x:gridPix(gx),y:gridPix(gy),text,color,born:Date.now()}); }
+
+function tryMove(dx,dy){
+  if(state.over) return; const p=state.player;
+  if(dx>0)p.dir='right'; else if(dx<0)p.dir='left'; else if(dy>0)p.dir='down'; else if(dy<0)p.dir='up';
+  const nx=p.x+dx, ny=p.y+dy, t=board().tiles;
+  if(ny<0||ny>=GRID||nx<0||nx>=GRID) return;
+  if(t[ny][nx]==='gate'){ transition(nx,ny); return; }
+  if(t[ny][nx]==='trap'){ p.x=nx; p.y=ny; t[ny][nx]='floor'; log('🕳️ 触发陷阱！'); damagePlayer(diff.trapDmg); return; }
+  if(!passable(t[ny][nx])) return;
+  if(board().enemies.some(e=>e.x===nx&&e.y===ny)) return;
+  p.x=nx; p.y=ny;
+}
+function transition(gx,gy){
+  const p=state.player; let dir;
+  if(gy===0)dir='up'; else if(gy===11)dir='down'; else if(gx===0)dir='left'; else dir='right';
+  const nm=neighbor(p.macro,dir); if(nm<0) return; p.macro=nm; state.telegraphs=[];
+  if(dir==='up'){p.y=10;p.x=gx;} if(dir==='down'){p.y=1;p.x=gx;}
+  if(dir==='left'){p.x=10;p.y=gy;} if(dir==='right'){p.x=1;p.y=gy;}
+  if(nm===4) bankLoot();
+}
+function bankLoot(){ let any=false; for(const k in state.trip){ addRes(state.banked,k,state.trip[k]); any=true; }
+  if(any) log('资源已安全入库。'); state.trip={}; }
+function relocatePlayer(){
+  const b=board(),p=state.player;
+  for(let r=1;r<=8;r++) for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++){
+    const x=p.x+dx,y=p.y+dy;
+    if(x>=1&&y>=1&&x<=10&&y<=10&&b.tiles[y][x]==='floor'&&!b.enemies.some(e=>e.x===x&&e.y===y)){ p.x=x;p.y=y; return; } }
+}
+function faceToward(gx,gy){ const p=state.player,dx=gx-p.x,dy=gy-p.y;
+  if(Math.abs(dx)>=Math.abs(dy)) p.dir=dx>=0?'right':'left'; else p.dir=dy>=0?'down':'up'; }
+
+function attack(){
+  if(state.over) return; const p=state.player;
+  const d={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[p.dir];
+  state.swing={dir:p.dir,born:Date.now()};
+  let targets;
+  if(p.aoe) targets=board().enemies.filter(e=>Math.abs(e.x-p.x)+Math.abs(e.y-p.y)===1);
+  else { let e=board().enemies.find(en=>en.x===p.x+d[0]&&en.y===p.y+d[1]);
+    if(!e) e=board().enemies.find(en=>Math.abs(en.x-p.x)+Math.abs(en.y-p.y)===1); targets=e?[e]:[]; }
+  targets.forEach(e=>hitEnemy(e));
+}
+function hitEnemy(e){
+  const p=state.player; let dmg=p.atk, crit=false;
+  if(Math.random()<p.crit){ dmg=Math.round(dmg*2); crit=true; }
+  e.hp-=dmg; e.flash=Date.now();
+  addFloat(e.x,e.y-0.2,(crit?'✦':'')+dmg,crit?'#ffd27f':'#fff');
+  if(p.lifesteal>0){ const h=Math.ceil(dmg*p.lifesteal); p.hp=Math.min(p.maxhp,p.hp+h); addFloat(p.x,p.y,'+'+h,'#3fce6a'); }
+  if(e.hp<=0) killEnemy(e,true);
+}
+function killEnemy(e,reward){
+  board().enemies=board().enemies.filter(x=>x!==e);
+  if(e.kind==='finalboss'){ state.win=true; endGame(); return; }
+  if(!reward) return;
+  state.dayStats.kills++;
+  if(e.kind==='boss'){ log('击败守卫！'); dropLoot(6); giveXP(20); if(Math.random()<0.5) gainCollectible(); }
+  else if(e.kind==='elite'){ log('精英被消灭！'); dropLoot(3); giveXP(15); if(Math.random()<0.5) gainCollectible(); }
+  else { dropLoot(1); giveXP(5); }
+  if(Math.random()<0.15) gainCollectible();
+  checkQuests();
+}
+function dropLoot(mult){ const info=TYPES[board().type], name=info.res||'材料';
+  addRes(state.trip,name,mult*(1+Math.floor(Math.random()*2))); }
+
+function interact(){
+  if(state.over) return; const p=state.player,t=board().tiles;
+  const cells=[[p.x,p.y],[p.x+1,p.y],[p.x-1,p.y],[p.x,p.y+1],[p.x,p.y-1]];
+  for(const [x,y] of cells){
+    if(x<0||y<0||x>=GRID||y>=GRID) continue; const c=t[y][x];
+    if(c==='res'){ const info=TYPES[board().type]; const n=state.player.gather*(1+Math.floor(Math.random()*3));
+      addRes(state.trip,info.res||'材料',n); state.dayStats.gathered+=n; t[y][x]='floor';
+      addFloat(x,y,'+'+n,'#7fd1ff'); log('采集了 '+(info.res||'材料')+'。'); giveXP(2); checkQuests(); return; }
+    if(c==='chest'){ t[y][x]='floor'; gainCollectible(); addRes(state.trip,'遗物',3); log('打开解密宝箱！'); giveXP(5); return; }
+    if(c==='key'){ t[y][x]='floor'; const col=board().keyColor; state.keys[col]=true;
+      const got=COLORS.filter(k=>state.keys[k]).length;
+      log('🗝️ 拿到'+KEYINFO[col].n+'！('+got+'/'+KEYS_NEEDED+')');
+      addFloat(x,y,KEYINFO[col].n,KEYINFO[col].c); giveXP(15); state.shake=6;
+      if(got>=KEYS_NEEDED) log('✨ 三把钥匙集齐！明日某处将出现 BOSS 房！'); return; }
+    if(c==='shop'){ openShop(); return; }
+    if(c==='core'){ log('基地核心运转正常。'); return; }
+  }
+}
+function gainCollectible(){
+  const c=COLLECTIBLES[Math.floor(Math.random()*COLLECTIBLES.length)];
+  state.build[c.id]=(state.build[c.id]||0)+1; recompute();
+  log('获得藏品【'+c.n+' x'+state.build[c.id]+'】：'+c.d);
+  addFloat(state.player.x,state.player.y,'藏品!','#c264ff');
+}
+function showCollectible(id){
+  const c=CMAP[id], n=state.build[id]||0;
+  log('💎 '+c.ic+' '+c.n+' x'+n+' —— '+c.d);
+}
+
+// ================= 背包 / 放置 =================
+function bagCount(){ return Object.values(state.bag).reduce((a,b)=>a+b,0); }
+function addItem(id,n){
+  if(bagCount()+n>BAG_CAP){ log('背包已满！'); return false; }
+  state.bag[id]=(state.bag[id]||0)+n; return true;
+}
+function consume(id){ state.bag[id]--; if(state.bag[id]<=0) delete state.bag[id]; }
+function useItem(id){
+  if(!state.bag[id]||state.bag[id]<=0){ log('没有该道具。'); return; }
+  const p=state.player;
+  if(id==='medkit'){ if(p.hp>=p.maxhp){ log('生命已满。'); return; }
+    p.hp=Math.min(p.maxhp,p.hp+40); addFloat(p.x,p.y,'+40','#3fce6a'); log('💊 使用医疗包，回复 40 生命。'); consume(id); }
+  if(id==='bomb'){ const b=board(); let hit=0;
+    b.enemies.slice().forEach(e=>{ e.hp-=40; e.flash=Date.now(); addFloat(e.x,e.y,'40','#ff8a3f'); hit++; if(e.hp<=0) killEnemy(e,true); });
+    state.shake=12; log('💣 投掷炸弹！波及 '+hit+' 个敌人。'); consume(id); }
+}
+function placeItem(id,x,y){
+  if(!state.bag[id]){ log('背包里没有'+ITEMS[id].n+'。'); return; }
+  const b=board(),t=b.tiles;
+  if(x<1||y<1||x>10||y>10||t[y][x]!=='floor'){ log('只能放在空地上。'); return; }
+  if(b.enemies.some(e=>e.x===x&&e.y===y)){ log('该格有敌人。'); return; }
+  if(id==='turret'){ b.turrets.push({x,y}); t[y][x]='turret'; log('🔫 炮塔部署完成。'); addFloat(x,y,'炮塔就位','#ffcf5f'); consume(id); }
+  if(id==='zipline'){
+    if(b.type==='base'){ log('基地已有滑索站，请在野外架设。'); return; }
+    if(state.ziplineAnchor){ const a=state.ziplineAnchor; if(boards[a.macro]&&boards[a.macro].tiles[a.y][a.x]==='ziplineanchor') boards[a.macro].tiles[a.y][a.x]='floor'; }
+    state.ziplineAnchor={macro:state.player.macro,x,y}; t[y][x]='ziplineanchor';
+    log('🪢 野外滑索已架设！站到锚点上长按 H 回城。'); addFloat(x,y,'滑索就绪','#7fd1ff'); consume(id);
+  }
+}
+function bagClick(id){ const it=ITEMS[id]; if(it.place) placeItem(id,state.player.x,state.player.y); else useItem(id); render(); }
+function bagDragStart(id){ if(ITEMS[id].place) state.dragItem=id; }
+function onAnchor(){
+  const a=state.ziplineAnchor;
+  return a && a.macro===state.player.macro && a.x===state.player.x && a.y===state.player.y;
+}
+function doZiplineReturn(){
+  if(!state.ziplineAnchor){ log('尚未架设野外滑索。'); return; }
+  if(!onAnchor()){ log('需站在滑索锚点 🪢 上才能回城。'); return; }
+  const p=state.player; p.macro=4; p.x=BASE_ZIP.x; p.y=BASE_ZIP.y;
+  state.telegraphs=[]; bankLoot(); log('🪢 沿滑索返回基地！');
+  addFloat(p.x,p.y,'回城!','#7fd1ff'); state.shake=6;
+}
+
+// ================= 任务 =================
+function genQuests(){
+  const list=[];
+  const gt=8+Math.floor(Math.random()*8);
+  list.push({type:'gather',target:gt,base:state.dayStats.gathered,desc:'采集 '+gt+' 单位资源',reward:{tokens:15,xp:20},done:false});
+  const kt=4+Math.floor(Math.random()*4);
+  list.push({type:'kill',target:kt,base:state.dayStats.kills,desc:'击杀 '+kt+' 个敌人',reward:{tokens:20,xp:25},done:false});
+  list.push({type:'survive',target:1,desc:'熬过今晚',reward:{tokens:25,xp:30},done:false});
+  state.quests=list;
+}
+function questProgress(q){
+  if(q.type==='gather') return Math.min(q.target,state.dayStats.gathered-q.base);
+  if(q.type==='kill') return Math.min(q.target,state.dayStats.kills-q.base);
+  if(q.type==='survive') return q.done?1:0;
+  return 0;
+}
+function checkQuests(){ state.quests.forEach(q=>{ if(q.done) return;
+  if((q.type==='gather'||q.type==='kill') && questProgress(q)>=q.target) completeQuest(q); }); }
+function completeQuest(q){ q.done=true; state.tokens+=q.reward.tokens; giveXP(q.reward.xp);
+  log('✅ 任务完成：'+q.desc+' 奖励 '+q.reward.tokens+'币 / '+q.reward.xp+'xp。'); }
+
+// ================= 商店 =================
+const SHOP_ITEMS=[
+  {n:'医疗包(入包)',cost:10,a:()=>{ if(addItem('medkit',1)) log('医疗包已放入背包。'); }},
+  {n:'炸弹(入包)',cost:18,a:()=>{ if(addItem('bomb',1)) log('炸弹已放入背包。'); }},
+  {n:'炮塔(入包)',cost:25,a:()=>{ if(addItem('turret',1)) log('炮塔已放入背包。'); }},
+  {n:'滑索(入包)',cost:15,a:()=>{ if(addItem('zipline',1)) log('滑索已放入背包。'); }},
+  {n:'武器强化(+2攻)',cost:30,a:()=>{ state.bonus.atk+=2; recompute(); }},
+  {n:'护甲(+20血上限)',cost:30,a:()=>{ state.bonus.maxhp+=20; recompute(); }},
+  {n:'随机藏品',cost:40,a:()=>gainCollectible()},
+];
+function openShop(){ if(state.player.macro!==4) return; renderShop(); document.getElementById('shop').style.display='flex'; }
+function closeShop(){ document.getElementById('shop').style.display='none'; }
+function isShopOpen(){ return document.getElementById('shop').style.display==='flex'; }
+function renderShop(){
+  const list=document.getElementById('shopList');
+  const total=Object.values(state.banked).reduce((a,b)=>a+b,0);
+  let html=`<div class="buy"><span>💰 代币：${state.tokens} ｜ 库存材料：${total}</span>
+      <button onclick="sellAll()">材料换币(1:2)</button></div>`;
+  SHOP_ITEMS.forEach((it,i)=>{ html+=`<div class="buy"><span>${it.n} <span class="hint">${it.cost}币</span></span>
+      <button onclick="buy(${i})">购买</button></div>`; });
+  list.innerHTML=html;
+}
+function sellAll(){ let sum=0; for(const k in state.banked) sum+=state.banked[k];
+  state.tokens+=sum*2; state.banked={}; log('材料兑换为 '+sum*2+' 代币。'); renderShop(); }
+function buy(i){ const it=SHOP_ITEMS[i]; if(state.tokens<it.cost){ log('代币不足。'); return; }
+  state.tokens-=it.cost; it.a(); renderShop(); }
+
+// ================= 昼夜 / 板块机制 =================
+function tickSecond(){
+  if(state.over) return; const p=state.player;
+  if(p.regen>0&&p.hp<p.maxhp) p.hp=Math.min(p.maxhp,p.hp+p.regen);
+  boardMechanicTick(); if(state.over) return;
+  state.timeLeft--;
+  if(state.timeLeft<=0){ if(state.phase==='day') enterNight(); else enterDay(); }
+}
+function boardMechanicTick(){
+  if(state.phase!=='day') return; const b=board(),p=state.player; b.mechClock=(b.mechClock||0)+1;
+  if(b.type==='mine'&&b.mechClock%6===0){
+    for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++) if(b.tiles[y][x]==='rubble') b.tiles[y][x]='floor';
+    log('⚠️ 矿场塌方！'); state.shake=6; let n=4;
+    while(n>0){ const x=1+Math.floor(Math.random()*10),y=1+Math.floor(Math.random()*10);
+      if(b.tiles[y][x]==='floor'){ if(x===p.x&&y===p.y) damagePlayer(diff.rubbleDmg);
+        else if(!b.enemies.some(e=>e.x===x&&e.y===y)) b.tiles[y][x]='rubble'; n--; } } }
+  if(b.type==='water'&&b.mechClock%8===0){ b.water=!b.water;
+    log(b.water?'💧 水位上涨，道路被淹！':'💧 水位回落。');
+    if(b.water&&b.tiles[p.y][p.x]==='water'){ damagePlayer(diff.waterDmg); relocatePlayer(); } }
+  if(b.type==='snow'&&b.mechClock%7===0){ log('❄️ 暴风雪！'); state.shake=6; damagePlayer(diff.blizzardDmg); }
+  if(b.type==='forest'&&b.mechClock%6===0){
+    for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++) if(b.tiles[y][x]==='vine') b.tiles[y][x]='floor';
+    log('🌿 藤蔓疯长，封住路径。'); let n=3;
+    while(n>0){ const x=1+Math.floor(Math.random()*10),y=1+Math.floor(Math.random()*10);
+      if(b.tiles[y][x]==='floor'&&!(x===p.x&&y===p.y)&&!b.enemies.some(e=>e.x===x&&e.y===y)){ b.tiles[y][x]='vine'; n--; } } }
+}
+function enterNight(){
+  state.phase='night'; state.timeLeft=diff.night;
+  boards.forEach(b=>{ if(!b) return; b.enemies.forEach(e=>{
+    if(!e.buffed && e.kind!=='finalboss'){ e.atk=Math.round(e.atk*diff.nAtk); e.hp=Math.round(e.hp*diff.nHp); e.maxhp=Math.round(e.maxhp*diff.nHp); e.buffed=true; } }); });
+  state.raid={ waves:diff.raid(state.day), current:0, queue:[], spawnCd:0, betweenCd:1200, awayCd:0 };
+  startWave(++state.raid.current);
+  log(state.player.macro===4?'🌙 夜幕降临，基地大门关闭，第一波敌袭来袭！':'🌙 夜幕降临！野外极度危险，基地正被围攻。');
+}
+function startWave(n){
+  const r=state.raid, count=2+n, elites=n>=2?Math.floor(n/2):0, q=[];
+  for(let i=0;i<elites;i++) q.push('elite'); for(let i=0;i<count;i++) q.push('mob'); shuffle(q);
+  r.queue=q; r.spawnCd=0; log('🌊 第 '+n+'/'+r.waves+' 波夜袭'+(elites>0?'（含精英 😈）':'')+'！');
+}
+function enterDay(){
+  state.quests.forEach(q=>{ if(q.type==='survive'&&!q.done) completeQuest(q); });
+  state.day++; state.phase='day'; state.timeLeft=diff.day; state.raid=null;
+  const st=boards[4].turrets, sb=boards[4].tiles;
+  generateDay(); boards[4].turrets=st; boards[4].tiles=sb;
+  state.ziplineAnchor=null; state.telegraphs=[];
+  const p=state.player; if(!passable(board().tiles[p.y][p.x])){ p.x=6; p.y=6; }
+  state.dayStats={kills:0,gathered:0}; genQuests();
+  log('☀️ 第 '+state.day+' 天黎明，外围板块已重新洗牌（滑索需重新架设）。');
+}
+
+// ================= BOSS =================
+function randCell(){ return 2+Math.floor(Math.random()*8); }
+function telegraphAt(cx,cy,r,delay,dmg){ state.telegraphs.push({cx,cy,r,born:Date.now(),delay,dmg,done:false,flashUntil:0}); }
+function summonAdds(b,n){ for(let i=0;i<n&&b.enemies.length<12;i++){ const p=freeTile(b.tiles);
+  if(p){ const e=mkEnemy(p.x,p.y,'mob'); e.buffed=true; b.enemies.push(e); } } }
+function updateBoss(b){
+  const boss=b.enemies.find(e=>e.kind==='finalboss'); if(!boss) return;
+  boss.castCd-=AI_INTERVAL; if(boss.castCd>0) return;
+  const ph=boss.hp/boss.maxhp, px=state.player.x, py=state.player.y;
+  const dmg=Math.round(16*diff.monAtk*1.5);
+  if(ph>0.66){ telegraphAt(px,py,1.6,900,dmg); boss.castCd=2600; log('👹 BOSS 蓄力打击，躲开红圈！'); }
+  else if(ph>0.33){ boss.castStep++;
+    if(boss.castStep%2===0){ telegraphAt(px,py,1.6,850,dmg); telegraphAt(randCell(),randCell(),1.5,850,dmg); telegraphAt(randCell(),randCell(),1.5,850,dmg); log('👹 BOSS 范围轰炸！'); }
+    else { summonAdds(b,2); log('👹 BOSS 召唤增援！'); }
+    boss.castCd=2200; }
+  else { boss.castStep++;
+    if(boss.castStep%2===0){ telegraphAt(px,py,2.0,800,dmg+6); for(let i=0;i<3;i++) telegraphAt(randCell(),randCell(),1.6,800,dmg); log('👹 BOSS 狂暴轰炸！！'); }
+    else { summonAdds(b,3); log('👹 BOSS 疯狂召唤！'); }
+    boss.castCd=1700; }
+}
+
+// ================= AI =================
+function aiTick(){
+  if(state.over) return; const p=state.player, b=board();
+  if(b.type==='boss') updateBoss(b);
+  if(state.phase==='night'&&state.raid){
+    const r=state.raid;
+    if(p.macro===4){
+      r.spawnCd-=AI_INTERVAL;
+      if(r.queue.length&&r.spawnCd<=0){ spawnRaider(r.queue.shift()); r.spawnCd=650; }
+      const left=boards[4].enemies.filter(e=>e.raid).length;
+      if(r.queue.length===0&&left===0&&r.current<r.waves){ r.betweenCd-=AI_INTERVAL;
+        if(r.betweenCd<=0){ startWave(++r.current); r.betweenCd=1200; } }
+    } else { r.awayCd-=AI_INTERVAL;
+      if(r.awayCd<=0){ r.awayCd=1000; const threat=Math.max(1,Math.round((r.waves-r.current+1)*diff.awayFactor));
+        state.baseHP-=threat; if(state.baseHP<=0){ state.baseHP=0; endGame(); return; } } }
+  }
+  b.enemies.forEach(e=>{
+    e.mv++; const step=e.kind==='finalboss'?3:(e.kind==='elite'?1:2);
+    if(e.mv>=step){ e.mv=0; let tx=p.x,ty=p.y; if(e.raid){ tx=6; ty=6; }
+      const dx=Math.sign(tx-e.x),dy=Math.sign(ty-e.y);
+      if(Math.abs(tx-e.x)+Math.abs(ty-e.y)>1){ let mx=e.x,my=e.y;
+        if(Math.abs(tx-e.x)>Math.abs(ty-e.y)) mx+=dx; else my+=dy;
+        if(canStep(b,mx,my)){ e.x=mx; e.y=my; } else { mx=e.x; my=e.y;
+          if(Math.abs(tx-e.x)>Math.abs(ty-e.y)) my+=dy; else mx+=dx;
+          if(canStep(b,mx,my)){ e.x=mx; e.y=my; } } } }
+    const now=Date.now();
+    if(e.raid&&Math.abs(e.x-6)+Math.abs(e.y-6)<=1&&now-e.lastHit>1000){ e.lastHit=now; state.baseHP-=e.atk; state.shake=5;
+      if(state.baseHP<=0){ state.baseHP=0; endGame(); return; } }
+    if((Math.abs(e.x-p.x)+Math.abs(e.y-p.y))<=1&&now-e.lastHit>900){ e.lastHit=now; damagePlayer(e.atk);
+      if(p.thorns>0){ e.hp-=p.thorns; e.flash=now; addFloat(e.x,e.y,p.thorns,'#ff8a3f'); if(e.hp<=0) killEnemy(e,false); } }
+  });
+  (b.turrets||[]).forEach(tur=>{ let best=null,bd=99;
+    b.enemies.forEach(e=>{ const d=Math.hypot(e.x-tur.x,e.y-tur.y); if(d<=3.5&&d<bd){ bd=d; best=e; } });
+    if(best){ best.hp-=(6+state.turretBonus); best.flash=Date.now();
+      state.fireFX.push({x1:tur.x,y1:tur.y,x2:best.x,y2:best.y,t:Date.now()}); if(best.hp<=0) killEnemy(best,false); } });
+  const n2=Date.now();
+  state.telegraphs.forEach(tg=>{ if(!tg.done&&n2>=tg.born+tg.delay){ tg.done=true; tg.flashUntil=n2+200;
+    if(board().type==='boss'){ const d=Math.hypot(p.x-tg.cx,p.y-tg.cy); if(d<=tg.r+0.4){ damagePlayer(tg.dmg); } } } });
+  state.telegraphs=state.telegraphs.filter(tg=>!(tg.done&&n2>tg.flashUntil));
+  if(state.phase==='night'&&p.macro!==4&&Math.random()<diff.nightWildChance) damagePlayer(2);
+  if(b.type==='snow'&&Math.random()<diff.coldChance) damagePlayer(2);
+}
+function canStep(b,x,y){ if(x<1||y<1||x>10||y>10) return false; const t=b.tiles[y][x];
+  if(t==='wall'||t==='rubble'||t==='vine'||(t==='water'&&b.water)) return false;
+  if(x===state.player.x&&y===state.player.y) return false;
+  if(b.enemies.some(e=>e.x===x&&e.y===y)) return false; return true; }
+function spawnRaider(kind){
+  const gates=[[6,1],[6,10],[1,6],[10,6]], g=gates[Math.floor(Math.random()*gates.length)];
+  const e=mkEnemy(g[0],g[1],'mob'); e.raid=true; e.buffed=true;
+  if(kind==='elite'){ e.kind='elite'; e.hp=e.maxhp=Math.round(70*diff.monHp); e.atk=Math.round(16*diff.monAtk); }
+  else { e.hp=e.maxhp=Math.round(28*diff.monHp); e.atk=Math.round(10*diff.monAtk); }
+  boards[4].enemies.push(e);
+}
+function damagePlayer(n){
+  const p=state.player; p.hp-=n; p.flash=Date.now(); state.shake=Math.max(state.shake,5);
+  addFloat(p.x,p.y-0.3,'-'+n,'#ff5555');
+  if(p.hp<=0){ log('💀 你倒下了！本次行程搜刮的资源全部损失。'); state.trip={};
+    p.hp=Math.floor(p.maxhp*0.6); p.macro=4; p.x=6; p.y=6; state.telegraphs=[]; state.shake=14; }
+}
+
+// ================= 渲染 =================
+function roundRect(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+const KIND_COLOR={mob:'#e0553f',elite:'#c264ff',boss:'#e0843f',finalboss:'#b01030'};
+function drawCreature(cx,cy,r,color,flash,dir,angry){
+  ctx.save();
+  ctx.fillStyle='rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(cx,cy+r*0.85,r*0.85,r*0.32,0,0,7); ctx.fill();
+  ctx.fillStyle=flash?'#ffffff':color; ctx.strokeStyle='rgba(0,0,0,.4)'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.arc(cx,cy,r,0,7); ctx.fill(); ctx.stroke();
+  ctx.globalAlpha=.22; ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(cx-r*0.32,cy-r*0.32,r*0.4,0,7); ctx.fill(); ctx.globalAlpha=1;
+  const eo=r*0.32, ey=cy-r*0.1;
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(cx-eo,ey,r*0.22,0,7); ctx.arc(cx+eo,ey,r*0.22,0,7); ctx.fill();
+  let pdx=0,pdy=0; if(dir==='left')pdx=-1; if(dir==='right')pdx=1; if(dir==='up')pdy=-1; if(dir==='down')pdy=1;
+  ctx.fillStyle='#1a1a1a'; ctx.beginPath();
+  ctx.arc(cx-eo+pdx*r*0.08,ey+pdy*r*0.08,r*0.1,0,7); ctx.arc(cx+eo+pdx*r*0.08,ey+pdy*r*0.08,r*0.1,0,7); ctx.fill();
+  if(angry){ ctx.strokeStyle='#1a1a1a'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(cx-eo-r*0.2,ey-r*0.35); ctx.lineTo(cx-eo+r*0.15,ey-r*0.15);
+    ctx.moveTo(cx+eo+r*0.2,ey-r*0.35); ctx.lineTo(cx+eo-r*0.15,ey-r*0.15); ctx.stroke(); }
+  ctx.restore();
+}
+function drawEmoji(em,x,y){ ctx.font='26px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(em,x*TILE+TILE/2,y*TILE+TILE/2+2); }
+function render(){
+  if(!state) return; const b=board(), now=Date.now();
+  const tgt=state.phase==='day'?1:0.5; state.light+=(tgt-state.light)*0.06;
+  canvas.style.filter=`brightness(${state.light.toFixed(3)})`;
+  ctx.save();
+  if(state.shake>0){ ctx.translate((Math.random()-0.5)*state.shake,(Math.random()-0.5)*state.shake); state.shake*=0.85; if(state.shake<0.5) state.shake=0; }
+  ctx.fillStyle=TYPES[b.type].bg; ctx.fillRect(-20,-20,W+40,W+40);
+  for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){
+    const t=b.tiles[y][x]; let color='#222b3d';
+    if(t==='wall') color='#0b0f18'; else if(t==='rubble') color='#4a3a26';
+    else if(t==='gate') color='#3a5a7a'; else if(t==='water') color=b.water?'#123a6e':'#2f4a5e';
+    else if(b.type==='snow') color='#39485a'; else if(b.type==='boss') color='#33141f';
+    ctx.fillStyle=color; ctx.fillRect(x*TILE+1,y*TILE+1,TILE-2,TILE-2);
+    if(t==='floor'){ ctx.fillStyle='rgba(255,255,255,.03)'; ctx.fillRect(x*TILE+1,y*TILE+1,TILE-2,2); }
+    const em={res:TYPES[b.type].emoji||'📦',chest:'🎁',shop:'🏪',core:'🏠',turret:'🔫',rubble:'🧱',vine:'🌿'}[t];
+    if(em) drawEmoji(em,x,y);
+    if(t==='key'){ const kc=KEYINFO[b.keyColor].c; ctx.save(); ctx.shadowColor=kc; ctx.shadowBlur=12; drawEmoji('🗝️',x,y); ctx.restore();
+      ctx.fillStyle=kc; ctx.beginPath(); ctx.arc(x*TILE+TILE/2,y*TILE+TILE-6,4,0,7); ctx.fill(); }
+    if(t==='ziplineanchor'){ ctx.save(); ctx.strokeStyle='rgba(127,209,255,.5)'; ctx.lineWidth=2;
+      ctx.strokeRect(x*TILE+3,y*TILE+3,TILE-6,TILE-6); ctx.shadowColor='#7fd1ff'; ctx.shadowBlur=14; drawEmoji('🪢',x,y); ctx.restore(); }
+  }
+  if(b.type==='base'){ ctx.save(); ctx.shadowColor='#7fd1ff'; ctx.shadowBlur=10; drawEmoji('🪢',BASE_ZIP.x,BASE_ZIP.y); ctx.restore(); }
+  state.telegraphs.forEach(tg=>{ const cx=gridPix(tg.cx),cy=gridPix(tg.cy),R=tg.r*TILE, prog=Math.min(1,(now-tg.born)/tg.delay);
+    if(!tg.done){ ctx.fillStyle=`rgba(224,60,60,${0.10+0.20*prog})`; ctx.beginPath(); ctx.arc(cx,cy,R,0,7); ctx.fill();
+      ctx.strokeStyle='rgba(255,80,80,.9)'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(cx,cy,R,0,7); ctx.stroke();
+      ctx.fillStyle='rgba(255,130,80,.28)'; ctx.beginPath(); ctx.arc(cx,cy,R*prog,0,7); ctx.fill(); }
+    else { ctx.fillStyle='rgba(255,220,150,.6)'; ctx.beginPath(); ctx.arc(cx,cy,R,0,7); ctx.fill(); } });
+  state.fireFX=state.fireFX.filter(f=>now-f.t<150);
+  ctx.strokeStyle='#ffcf5f'; ctx.lineWidth=2;
+  state.fireFX.forEach(f=>{ ctx.beginPath(); ctx.moveTo(gridPix(f.x1),gridPix(f.y1)); ctx.lineTo(gridPix(f.x2),gridPix(f.y2)); ctx.stroke(); });
+  b.enemies.forEach(e=>{
+    const fl=now-e.flash<90, big=e.kind==='finalboss', r=big?TILE*0.55:e.kind==='boss'?TILE*0.42:TILE*0.36;
+    drawCreature(gridPix(e.x),gridPix(e.y),r,KIND_COLOR[e.kind]||'#e0553f',fl,null,true);
+    const bw=big?TILE*1.2:TILE-14, bx=gridPix(e.x)-bw/2, by=e.y*TILE+(big?-4:4);
+    ctx.fillStyle='#000'; ctx.fillRect(bx,by,bw,big?6:4);
+    ctx.fillStyle=e.raid?'#ff9f43':(big?'#ff3b5b':'#e05555'); ctx.fillRect(bx,by,bw*Math.max(0,e.hp/e.maxhp),big?6:4);
+  });
+  if(state.swing&&now-state.swing.born<140){ const p=state.player,off={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[state.swing.dir];
+    const sx=gridPix(p.x+off[0]*0.6), sy=gridPix(p.y+off[1]*0.6);
+    ctx.strokeStyle='rgba(255,255,255,.7)'; ctx.lineWidth=4; const ang=Math.atan2(off[1],off[0]);
+    ctx.beginPath(); ctx.arc(sx,sy,TILE*0.5,ang-0.9,ang+0.9); ctx.stroke(); }
+  drawCreature(gridPix(state.player.x),gridPix(state.player.y),TILE*0.38,'#4a9eff',now-state.player.flash<90,state.player.dir,false);
+  if(state.hHoldStart&&state.player.macro!==4&&onAnchor()){
+    const prog=Math.min(1,(now-state.hHoldStart)/HOLD_MS), cx=gridPix(state.player.x), cy=gridPix(state.player.y);
+    ctx.strokeStyle='rgba(20,30,50,.7)'; ctx.lineWidth=5; ctx.beginPath(); ctx.arc(cx,cy,TILE*0.7,0,7); ctx.stroke();
+    ctx.strokeStyle='#7fd1ff'; ctx.lineWidth=5; ctx.beginPath(); ctx.arc(cx,cy,TILE*0.7,-Math.PI/2,-Math.PI/2+prog*2*Math.PI); ctx.stroke();
+  }
+  const nightAlpha=(1-state.light)*1.1;
+  if(nightAlpha>0.02){ ctx.fillStyle=`rgba(10,16,48,${Math.min(0.55,nightAlpha)})`; ctx.fillRect(-20,-20,W+40,W+40); }
+  state.floaters=state.floaters.filter(f=>now-f.born<800);
+  state.floaters.forEach(f=>{ const dt=now-f.born, a=1-dt/800;
+    ctx.globalAlpha=a; ctx.fillStyle=f.color; ctx.font='bold 15px sans-serif'; ctx.textAlign='center';
+    ctx.strokeStyle='rgba(0,0,0,.6)'; ctx.lineWidth=3;
+    ctx.strokeText(f.text,f.x,f.y-dt*0.03); ctx.fillText(f.text,f.x,f.y-dt*0.03); ctx.globalAlpha=1; });
+  ctx.restore();
+  if(state.player.macro!==4&&state.ziplineAnchor){
+    const pulse=0.55+0.45*Math.sin(now/300), onA=onAnchor();
+    ctx.save(); ctx.globalAlpha=0.55+0.4*pulse; ctx.fillStyle='#12203a'; ctx.strokeStyle='#7fd1ff'; ctx.lineWidth=2;
+    roundRect(8,8,onA?188:216,28,7); ctx.fill(); ctx.stroke(); ctx.globalAlpha=1;
+    ctx.fillStyle='#9fd4ff'; ctx.font='13px sans-serif'; ctx.textAlign='left'; ctx.textBaseline='middle';
+    ctx.fillText(onA?'🪢 站在锚点 · 长按 H 回城':'🪢 滑索已架 · 回到锚点 🪢 回城',16,23); ctx.restore();
+  }
+  if(state.dragItem){ ctx.save(); ctx.fillStyle='rgba(127,209,255,.9)'; ctx.font='13px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('拖到空地释放放置 '+ITEMS[state.dragItem].n, W/2, 18); ctx.restore(); }
+  updateHUD();
+}
+
+function updateHUD(){
+  const p=state.player, b=board();
+  const zip=state.ziplineAnchor?(onAnchor()?'<span style="color:#7fd1ff">锚点上·长按H回城</span>':'<span style="color:#9fb0cc">已架设·回到锚点</span>'):'未架设';
+  document.getElementById('charPanel').innerHTML=`
+    <div class="ph"><span>🧍 个人面板</span><span class="hint">Lv.${p.level}</span></div>
+    <div class="lbl"><span class="k">经验</span><span class="hint">${p.xp}/${p.xpNext}</span></div>
+    <div class="bar"><i style="width:${p.xp/p.xpNext*100}%;background:#7fd1ff"></i></div>
+    <div class="lbl"><span class="k">攻击力</span><span>${p.atk}${p.crit?' ｜ 暴击'+Math.round(p.crit*100)+'%':''}</span></div>
+    <div class="lbl"><span class="k">吸血/反伤/回血</span><span>${Math.round(p.lifesteal*100)}% / ${p.thorns} / ${p.regen}</span></div>
+    <div class="lbl"><span class="k">采集</span><span>x${p.gather}</span></div>
+    <div class="lbl"><span class="k">💰 代币</span><span>${state.tokens}</span></div>
+    <div class="lbl"><span class="k">🔫 炮塔 / 🪢 滑索</span><span>x${state.bag.turret||0} / x${state.bag.zipline||0}</span></div>
+    <div class="lbl"><span class="k">回城点</span><span>${zip}</span></div>`;
+  document.getElementById('bagCap').textContent=`容量 ${bagCount()}/${BAG_CAP}`;
+  let bagHtml=Object.entries(state.bag).map(([id,ct])=>{ const it=ITEMS[id];
+    return `<div class="item ${it.place?'place':''}" title="${it.d}" draggable="${it.place}" ondragstart="bagDragStart('${id}')" onclick="bagClick('${id}')">
+      <span class="ic">${it.ic}</span><span class="nm">${it.n}</span><span class="ct">x${ct}</span></div>`; }).join('');
+  if(!bagHtml) bagHtml='<span class="hint">背包空空，去商店补给。</span>';
+  bagHtml+='<div class="hint" style="width:100%;margin-top:4px">💊💣点击使用 · 🔫🪢点击放当前格/拖到地图</div>';
+  document.getElementById('bagGrid').innerHTML=bagHtml;
+  const entries=Object.entries(state.build);
+  document.getElementById('collGrid').innerHTML = entries.length
+    ? entries.map(([id,n])=>{ const c=CMAP[id];
+        return `<span class="coll" title="${c.d}" onclick="showCollectible('${id}')">${c.ic}<b>${c.n}</b> x${n}</span>`; }).join('')
+    : '<span class="hint">暂无藏品，击败敌人或开宝箱获取。</span>';
+  document.getElementById('quests').innerHTML=state.quests.map(q=>{ const prog=questProgress(q);
+    return `<div class="qz ${q.done?'done':''}">${q.done?'✅':'▫️'} ${q.desc} <span class="hint">(${prog}/${q.target}) +${q.reward.tokens}币/${q.reward.xp}xp</span>
+      <div class="qbar"><i style="width:${prog/q.target*100}%"></i></div></div>`; }).join('')||'<span class="hint">暂无</span>';
+  const waveStr=(state.phase==='night'&&state.raid)?`<div class="lbl"><span class="tag">夜袭波次</span><span>${state.raid.current}/${state.raid.waves}</span></div>`:'';
+  const bossStr=(b.type==='boss')?`<div class="lbl"><span class="tag">⚔️ BOSS 战</span><span>${(()=>{const bo=b.enemies.find(e=>e.kind==='finalboss');return bo?Math.round(bo.hp/bo.maxhp*100)+'%':'—';})()}</span></div>`:'';
+  document.getElementById('statusPanel').innerHTML=`
+    <div class="ph"><span>${state.phase==='day'?'☀️ 白天':'🌙 黑夜'}</span><span class="hint">[${diff.name}]</span></div>
+    <div class="lbl"><span class="k">第 ${state.day} 天</span><span>剩余 ${state.timeLeft}s</span></div>
+    <div class="lbl"><span class="k">所在</span><span>${TYPES[b.type].name}${b.type==='water'?(b.water?'(涨水)':'(退水)'):''}</span></div>
+    ${waveStr}${bossStr}`;
+  const keyDots=COLORS.map(c=>`<span style="background:${state.keys[c]?KEYINFO[c].c:'#222b3d'};box-shadow:${state.keys[c]?'0 0 9px '+KEYINFO[c].c:'none'}" title="${KEYINFO[c].n}"></span>`).join('');
+  const got=COLORS.filter(k=>state.keys[k]).length;
+  document.getElementById('vitals').innerHTML=`
+    <div class="ph">❤️ 生命状态</div>
+    <div class="lbl"><span class="k">生命</span><span>${p.hp}/${p.maxhp}</span></div>
+    <div class="bar"><i style="width:${p.hp/p.maxhp*100}%;background:#4caf50"></i></div>
+    <div class="lbl"><span class="k">基地核心</span><span>${state.baseHP}/${state.baseHPMax}</span></div>
+    <div class="bar"><i style="width:${state.baseHP/state.baseHPMax*100}%;background:#e0a24c"></i></div>
+    <div class="lbl"><span class="k">钥匙</span><span>${got}/${KEYS_NEEDED}${got>=KEYS_NEEDED?' · BOSS房已现':''}</span></div>
+    <div class="keys">${keyDots}</div>`;
+  document.getElementById('log').innerHTML=state.log.slice(-8).join('<br>');
+}
+function log(m){ state.log.push(m); if(state.log.length>30) state.log.shift(); }
+
+// ================= 暂停 / 退出 / 结束 =================
+function isBusy(){ return state && (state.paused||state.talentPick); }
+function togglePause(){ if(!state||state.over||state.talentPick) return;
+  state.paused=!state.paused; document.getElementById('pause').style.display=state.paused?'flex':'none'; last=performance.now(); }
+function quitGame(){ ['pause','overlay','talent','shop'].forEach(id=>document.getElementById(id).style.display='none');
+  state=null; canvas.style.filter='brightness(1)'; document.getElementById('start').style.display='flex'; }
+function endGame(){ state.over=true; document.getElementById('talent').style.display='none';
+  const ov=document.getElementById('overlay');
+  document.getElementById('ovTitle').textContent=state.win?'🎉 通关！':'💀 失败';
+  document.getElementById('ovText').textContent=state.win
+    ? `你集齐三把钥匙、击败了最终 BOSS，成功通关！存活 ${state.day} 天，等级 Lv.${state.player.level}。`
+    : (state.baseHP<=0?'基地核心被夜袭摧毁了。':'演算终止。');
+  ov.style.display='flex'; }
+function restart(){ document.getElementById('overlay').style.display='none'; state=null; canvas.style.filter='brightness(1)'; document.getElementById('start').style.display='flex'; }
+
+// ================= 输入（键鼠）=================
+function canvasCell(clientX,clientY){
+  const rect=canvas.getBoundingClientRect();
+  const sx=canvas.width/rect.width, sy=canvas.height/rect.height;
+  return [Math.floor((clientX-rect.left)*sx/TILE), Math.floor((clientY-rect.top)*sy/TILE)];
+}
+document.addEventListener('keydown',e=>{
+  if(!state) return; const k=e.key.toLowerCase();
+  if(k==='p'||k==='escape'){ togglePause(); return; }
+  if(state.over||isBusy()) return;
+  if(isShopOpen()){ if(k==='b') closeShop(); return; }
+  const p=state.player;
+  if(['arrowup','w'].includes(k)){ tryMove(0,-1); e.preventDefault(); }
+  else if(['arrowdown','s'].includes(k)){ tryMove(0,1); e.preventDefault(); }
+  else if(['arrowleft','a'].includes(k)){ tryMove(-1,0); e.preventDefault(); }
+  else if(['arrowright','d'].includes(k)){ tryMove(1,0); e.preventDefault(); }
+  else if(k==='j'){ attack(); e.preventDefault(); }
+  else if(k===' '){ interact(); e.preventDefault(); }
+  else if(k==='e'){ interact(); }
+  else if(k==='1'){ useItem('medkit'); }
+  else if(k==='2'){ useItem('bomb'); }
+  else if(k==='b'){ openShop(); }
+  else if(k==='t'){ placeItem('turret',p.x,p.y); }
+  else if(k==='z'){ placeItem('zipline',p.x,p.y); }
+  else if(k==='h'){ if(!state.hHoldStart){ state.hHoldStart=performance.now();
+      if(p.macro!==4){
+        if(!state.ziplineAnchor) log('需先在野外架设滑索（背包🪢）。');
+        else if(!onAnchor()) log('走到滑索锚点 🪢 上再长按 H 回城。');
+      } } }
+  render();
+});
+document.addEventListener('keyup',e=>{ if(state&&e.key.toLowerCase()==='h') state.hHoldStart=null; });
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('mousedown',e=>{
+  if(!state||state.over||isBusy()||isShopOpen()) return;
+  const [gx,gy]=canvasCell(e.clientX,e.clientY);
+  if(e.button===2){ interact(); } else if(e.button===0){ faceToward(gx,gy); attack(); }
+  render();
+});
+canvas.addEventListener('dragover',e=>e.preventDefault());
+canvas.addEventListener('drop',e=>{ e.preventDefault(); if(!state||!state.dragItem||isBusy()) return;
+  const [gx,gy]=canvasCell(e.clientX,e.clientY);
+  placeItem(state.dragItem,gx,gy); state.dragItem=null; render(); });
+document.addEventListener('dragend',()=>{ if(state) state.dragItem=null; });
+
+// ================= 触屏控制 =================
+let moveTimer=null;
+function startMove(dx,dy){ stopMove(); const step=()=>{ if(state&&!state.over&&!isBusy()&&!isShopOpen()){ tryMove(dx,dy); render(); } };
+  step(); moveTimer=setInterval(step,150); }
+function stopMove(){ if(moveTimer){ clearInterval(moveTimer); moveTimer=null; } }
+function initTouch(){
+  if(!IS_TOUCH) return;
+  document.getElementById('touch').classList.add('on');
+  document.querySelectorAll('#touch .pad .tb2[data-mv]').forEach(el=>{
+    const [dx,dy]=el.getAttribute('data-mv').split(',').map(Number);
+    el.addEventListener('pointerdown',e=>{ e.preventDefault(); startMove(dx,dy); });
+    el.addEventListener('pointerup',e=>{ e.preventDefault(); stopMove(); });
+    el.addEventListener('pointerleave',()=>stopMove());
+    el.addEventListener('pointercancel',()=>stopMove());
+  });
+  const tap=(id,fn)=>{ const el=document.getElementById(id);
+    el.addEventListener('pointerdown',e=>{ e.preventDefault(); if(state&&!state.over&&!isBusy()){ fn(); render(); } }); };
+  tap('btnAttack',()=>attack());
+  tap('btnInteract',()=>interact());
+  tap('btnMed',()=>useItem('medkit'));
+  tap('btnBomb',()=>useItem('bomb'));
+  tap('btnTurret',()=>placeItem('turret',state.player.x,state.player.y));
+  tap('btnZip',()=>placeItem('zipline',state.player.x,state.player.y));
+  tap('btnShop',()=>openShop());
+  const rc=document.getElementById('btnRecall');
+  rc.addEventListener('pointerdown',e=>{ e.preventDefault(); if(!state||state.over||isBusy()) return;
+    if(!state.hHoldStart){ state.hHoldStart=performance.now();
+      const p=state.player; if(p.macro!==4){
+        if(!state.ziplineAnchor) log('需先在野外架设滑索（背包🪢）。');
+        else if(!onAnchor()) log('走到滑索锚点 🪢 上再长按 回城。'); } } });
+  rc.addEventListener('pointerup',e=>{ e.preventDefault(); if(state) state.hHoldStart=null; });
+  rc.addEventListener('pointerleave',()=>{ if(state) state.hHoldStart=null; });
+  rc.addEventListener('pointercancel',()=>{ if(state) state.hHoldStart=null; });
+}
+
+// ================= 启动 =================
+function startGame(mode){ diff=DIFFS[mode]; document.getElementById('start').style.display='none'; boot(mode); }
+function boot(mode){ state=initState(mode); generateDay(); recompute(); genQuests();
+  timerAcc=0; aiAcc=0; last=performance.now(); render(); }
+function loop(now){
+  const playing = state && !state.over && !state.paused && !state.talentPick;
+  if(playing){ const dt=now-last; last=now; timerAcc+=dt; aiAcc+=dt;
+    while(timerAcc>=1000){ timerAcc-=1000; tickSecond(); }
+    while(aiAcc>=AI_INTERVAL){ aiAcc-=AI_INTERVAL; aiTick(); }
+    if(state.hHoldStart&&state.player.macro!==4&&onAnchor()&&now-state.hHoldStart>=HOLD_MS){ doZiplineReturn(); state.hHoldStart=null; }
+    render();
+  } else { last=now; if(state) render(); }
+  requestAnimationFrame(loop);
+}
+initTouch();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
