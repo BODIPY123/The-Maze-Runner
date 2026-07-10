@@ -45,19 +45,23 @@
   .panel::-webkit-scrollbar-thumb, #bagGrid::-webkit-scrollbar-thumb, #collGrid::-webkit-scrollbar-thumb{ background:#2b3348; border-radius:3px; }
   #controls { margin-top:10px; width:100%; max-width:1160px; background:#101726; border:1px solid #263049; border-radius:8px; padding:9px 14px; font-size:12px; color:#9fb0cc; text-align:center; letter-spacing:.5px; }
   #controls b { color:#7fd1ff; }
-  /* 触屏控制 */
-  #touch { display:none; width:100%; max-width:1160px; margin-top:10px; justify-content:space-between; align-items:flex-end; gap:10px; }
-  #touch.on { display:flex; }
-  .pad { display:grid; grid-template-columns:repeat(3,54px); grid-template-rows:repeat(3,54px); gap:6px; }
-  .acts { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; align-content:flex-end; max-width:230px; }
-  .tb2 { min-width:54px; height:54px; border-radius:12px; background:#1a2540; border:1px solid #33436a; color:#cfe0ff; font-size:20px;
-    display:flex; align-items:center; justify-content:center; touch-action:none; user-select:none; cursor:pointer; padding:0 6px; }
-  .tb2:active { background:#2b6cff; border-color:#4d86ff; }
-  .tb2.big { min-width:66px; height:66px; font-size:16px; }
-  .tb2.empty { background:transparent; border:0; pointer-events:none; }
+  /* 浮动虚拟摇杆 + 动作按钮 */
+  #touch { display:none; }
+  #touch.on { display:block; }
+  #joy { position:fixed; left:18px; bottom:24px; width:130px; height:130px; border-radius:50%;
+    background:radial-gradient(circle,#1a2540cc,#0d1524cc); border:2px solid #33436a88; z-index:30; touch-action:none; }
+  #joyKnob { position:absolute; left:50%; top:50%; width:56px; height:56px; margin:-28px 0 0 -28px; border-radius:50%;
+    background:radial-gradient(circle at 40% 35%,#4d86ff,#1c3a78); border:2px solid #7fd1ff88; box-shadow:0 2px 10px #000a; }
+  #acts { position:fixed; right:14px; bottom:16px; z-index:30; display:grid;
+    grid-template-columns:repeat(3,58px); gap:8px; touch-action:none; }
+  .ab { width:58px; height:58px; border-radius:50%; background:#1a2540dd; border:1px solid #33436a; color:#cfe0ff;
+    font-size:20px; display:flex; align-items:center; justify-content:center; user-select:none; touch-action:none; padding:0 4px; }
+  .ab:active { background:#2b6cff; border-color:#4d86ff; }
+  .ab.big { background:#7a3550dd; font-size:15px; }
+  .ab.atk { background:#2b6cffdd; font-size:24px; }
   #shop, #overlay, #start, #pause, #talent {
     position:fixed; inset:0; background:rgba(6,8,14,.94);
-    display:none; align-items:center; justify-content:center; z-index:10; backdrop-filter:blur(2px); padding:12px; }
+    display:none; align-items:center; justify-content:center; z-index:50; backdrop-filter:blur(2px); padding:12px; }
   #start { display:flex; }
   #shopBox, #ovBox, #stBox, #pauseBox, #talentBox { background:linear-gradient(180deg,#161d2d,#0f1420); border:1px solid #2f3b58; border-radius:10px; padding:22px 26px; width:400px; max-width:94vw; box-shadow:0 0 44px #000b; text-align:center; max-height:90vh; overflow-y:auto; }
   #shopBox h2, #ovBox h2, #stBox h2, #pauseBox h2, #talentBox h2 { margin:0 0 14px; color:#ffd27f; font-size:17px; }
@@ -73,7 +77,6 @@
   .diffbtn, .talentbtn { display:block; width:100%; text-align:left; margin:9px 0; padding:14px 16px; border:1px solid #33436a; border-radius:8px; background:#182238; color:#d8dee9; cursor:pointer; font-size:13px; line-height:1.6; transition:.15s; }
   .diffbtn:hover, .talentbtn:hover { background:#20304e; border-color:#4d86ff; transform:translateX(3px); }
   .diffbtn b, .talentbtn b { color:#7fd1ff; font-size:14px; }
-  /* 响应式：窄屏堆叠 */
   @media (max-width: 900px) {
     #wrap { flex-direction:column; align-items:center; }
     .col { width:96vw; max-width:528px; height:auto; }
@@ -81,6 +84,7 @@
     #log { max-height:120px; overflow-y:auto; }
     #controls { display:none; }
     h1 { font-size:16px; letter-spacing:2px; }
+    body { padding-bottom:170px; }
   }
 </style>
 </head>
@@ -88,6 +92,7 @@
 <div id="topbar">
   <h1>息壤演算 · 移动迷宫</h1>
   <div class="tb">
+    <button class="tbtn" id="muteBtn" onclick="toggleMute()">🔊 音效</button>
     <button class="tbtn" onclick="togglePause()">⏸ 暂停</button>
     <button class="tbtn" onclick="quitGame()">🏠 退出</button>
   </div>
@@ -115,25 +120,16 @@
 </div>
 
 <div id="touch">
-  <div class="pad">
-    <div class="tb2 empty"></div>
-    <div class="tb2" data-mv="0,-1">▲</div>
-    <div class="tb2 empty"></div>
-    <div class="tb2" data-mv="-1,0">◀</div>
-    <div class="tb2" id="btnZip">🪢</div>
-    <div class="tb2" data-mv="1,0">▶</div>
-    <div class="tb2 empty"></div>
-    <div class="tb2" data-mv="0,1">▼</div>
-    <div class="tb2 empty"></div>
-  </div>
-  <div class="acts">
-    <div class="tb2" id="btnMed">💊</div>
-    <div class="tb2" id="btnBomb">💣</div>
-    <div class="tb2" id="btnTurret">🔫</div>
-    <div class="tb2" id="btnShop">🏪</div>
-    <div class="tb2" id="btnInteract">✋</div>
-    <div class="tb2 big" id="btnRecall">回城</div>
-    <div class="tb2 big" id="btnAttack">⚔️</div>
+  <div id="joy"><div id="joyKnob"></div></div>
+  <div id="acts">
+    <div class="ab" id="btnMed">💊</div>
+    <div class="ab" id="btnBomb">💣</div>
+    <div class="ab" id="btnShop">🏪</div>
+    <div class="ab" id="btnTurret">🔫</div>
+    <div class="ab" id="btnZip">🪢</div>
+    <div class="ab big" id="btnRecall">回城</div>
+    <div class="ab" id="btnInteract">✋</div>
+    <div class="ab atk" id="btnAttack">⚔️</div>
   </div>
 </div>
 
@@ -179,6 +175,88 @@ const canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
 const COLORS=['red','green','yellow'];
 const KEYINFO={ red:{n:'红钥匙',c:'#e0453f'}, green:{n:'绿钥匙',c:'#3fce6a'}, yellow:{n:'黄钥匙',c:'#e8c53f'} };
 const IS_TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+
+// ================= 音频（实时合成，无外部文件）=================
+const AUDIO={
+  ctx:null, master:null, musicGain:null, sfxGain:null,
+  muted:false, musicTimer:null, step:0, phase:'day',
+  init(){
+    if(this.ctx) return;
+    const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+    this.ctx=new AC();
+    this.master=this.ctx.createGain(); this.master.gain.value=0.9; this.master.connect(this.ctx.destination);
+    this.musicGain=this.ctx.createGain(); this.musicGain.gain.value=0.22; this.musicGain.connect(this.master);
+    this.sfxGain=this.ctx.createGain(); this.sfxGain.gain.value=0.55; this.sfxGain.connect(this.master);
+  },
+  resume(){ if(this.ctx&&this.ctx.state==='suspended') this.ctx.resume(); },
+  blip(freq,dur,type='square',vol=0.3,slideTo=null){
+    if(!this.ctx||this.muted) return; const t=this.ctx.currentTime;
+    const o=this.ctx.createOscillator(), g=this.ctx.createGain();
+    o.type=type; o.frequency.setValueAtTime(freq,t);
+    if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);
+    g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    o.connect(g); g.connect(this.sfxGain); o.start(t); o.stop(t+dur+0.02);
+  },
+  noise(dur,vol=0.3,ff=1000){
+    if(!this.ctx||this.muted) return; const t=this.ctx.currentTime;
+    const n=Math.floor(this.ctx.sampleRate*dur), buf=this.ctx.createBuffer(1,n,this.ctx.sampleRate), d=buf.getChannelData(0);
+    for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*(1-i/n);
+    const s=this.ctx.createBufferSource(); s.buffer=buf;
+    const f=this.ctx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=ff;
+    const g=this.ctx.createGain(); g.gain.value=vol;
+    s.connect(f); f.connect(g); g.connect(this.sfxGain); s.start(t);
+  },
+  seq(arr,gap){ arr.forEach((a,i)=>setTimeout(()=>this.blip(a[0],a[1],a[2]||'triangle',a[3]||0.3,a[4]||null),i*gap)); },
+  sfx(name){
+    if(!this.ctx||this.muted) return;
+    switch(name){
+      case 'attack': this.blip(340,0.11,'square',0.22,190); break;
+      case 'hit': this.blip(180,0.09,'sawtooth',0.28,90); this.noise(0.07,0.18,1200); break;
+      case 'enemyDie': this.blip(220,0.18,'square',0.26,60); break;
+      case 'hurt': this.blip(160,0.2,'sawtooth',0.32,70); this.noise(0.11,0.22,700); break;
+      case 'pickup': this.blip(620,0.08,'sine',0.28,920); break;
+      case 'key': this.seq([[660,0.1],[880,0.12],[1100,0.18]],90); break;
+      case 'level': this.seq([[520,0.12],[660,0.12],[880,0.2]],110); break;
+      case 'heal': this.blip(500,0.1,'sine',0.28,780); break;
+      case 'bomb': this.noise(0.4,0.5,500); this.blip(90,0.4,'sawtooth',0.4,40); break;
+      case 'place': this.seq([[300,0.08,'square',0.24],[460,0.1,'square',0.24]],80); break;
+      case 'recall': this.blip(420,0.32,'sine',0.3,1250); break;
+      case 'quest': this.seq([[700,0.1],[900,0.1],[1200,0.16]],100); break;
+      case 'buy': this.seq([[900,0.06,'sine',0.24],[1250,0.09,'sine',0.24]],70); break;
+      case 'wave': this.blip(120,0.4,'sawtooth',0.3,80); break;
+      case 'boss': this.blip(80,0.5,'sawtooth',0.4,50); this.noise(0.3,0.3,400); break;
+      case 'night': this.blip(300,0.6,'sine',0.24,150); break;
+      case 'day': this.blip(400,0.5,'sine',0.24,720); break;
+      case 'win': this.seq([[523,0.25],[659,0.25],[784,0.25],[1047,0.3]],150); break;
+      case 'lose': this.seq([[400,0.3,'sawtooth',0.32],[300,0.3,'sawtooth',0.32],[220,0.3,'sawtooth',0.32],[150,0.4,'sawtooth',0.32]],170); break;
+    }
+  },
+  startMusic(phase){
+    if(!this.ctx) return; this.phase=phase; this.step=0;
+    if(this.musicTimer) clearInterval(this.musicTimer);
+    if(this.muted) return;
+    this.musicTimer=setInterval(()=>this.tick(),phase==='night'?300:420);
+  },
+  stopMusic(){ if(this.musicTimer){ clearInterval(this.musicTimer); this.musicTimer=null; } },
+  tone(freq,dur,type,vol){
+    const t=this.ctx.currentTime, o=this.ctx.createOscillator(), g=this.ctx.createGain();
+    o.type=type; o.frequency.value=freq;
+    g.gain.setValueAtTime(0.001,t); g.gain.linearRampToValueAtTime(vol,t+0.03); g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    o.connect(g); g.connect(this.musicGain); o.start(t); o.stop(t+dur+0.05);
+  },
+  tick(){
+    if(!this.ctx||this.muted) return;
+    const day=[262,330,392,440,392,330,294,330], night=[220,262,247,196,220,262,311,247];
+    const bass=this.phase==='night'?[110,110,98,98]:[131,131,147,165];
+    const seq=this.phase==='night'?night:day;
+    this.tone(seq[this.step%seq.length],0.28,'triangle',0.16);
+    if(this.step%2===0) this.tone(bass[(this.step/2)%bass.length],0.5,'sine',0.2);
+    this.step++;
+  },
+  toggle(){ this.muted=!this.muted; if(this.muted) this.stopMusic(); else if(state&&!state.over) this.startMusic(state.phase); return this.muted; }
+};
+function toggleMute(){ AUDIO.init(); AUDIO.resume(); const m=AUDIO.toggle();
+  document.getElementById('muteBtn').textContent=m?'🔇 静音':'🔊 音效'; }
 
 const DIFFS={
   easy:{ name:'新手', day:120, night:30, monHp:0.7, monAtk:0.7, nHp:1.5, nAtk:2, baseHP:150,
@@ -276,7 +354,7 @@ function giveXP(n){
   const p=state.player; p.xp+=n; addFloat(p.x,p.y,'+'+n+'xp','#7fd1ff');
   while(p.xp>=p.xpNext){
     p.xp-=p.xpNext; p.level++; p.xpNext=Math.round(p.xpNext*1.4)+10;
-    state.pendingTalents++;
+    state.pendingTalents++; AUDIO.sfx('level');
     log('⬆️ 升级到 Lv.'+p.level+'！选择一个天赋。');
     addFloat(p.x,p.y,'LEVEL UP','#ffd27f'); state.shake=8;
   }
@@ -296,7 +374,7 @@ function openTalent(){
 }
 function pickTalent(i){
   const t=state.talentChoices[i]; if(!t) return;
-  t.apply(); recompute();
+  t.apply(); recompute(); AUDIO.sfx('buy');
   if(state._heal){ state.player.hp=state.player.maxhp; state._heal=false; }
   log('习得天赋【'+t.n+'】。');
   state.pendingTalents--; state.talentPick=false;
@@ -418,7 +496,7 @@ function faceToward(gx,gy){ const p=state.player,dx=gx-p.x,dy=gy-p.y;
 function attack(){
   if(state.over) return; const p=state.player;
   const d={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[p.dir];
-  state.swing={dir:p.dir,born:Date.now()};
+  state.swing={dir:p.dir,born:Date.now()}; AUDIO.sfx('attack');
   let targets;
   if(p.aoe) targets=board().enemies.filter(e=>Math.abs(e.x-p.x)+Math.abs(e.y-p.y)===1);
   else { let e=board().enemies.find(en=>en.x===p.x+d[0]&&en.y===p.y+d[1]);
@@ -428,13 +506,13 @@ function attack(){
 function hitEnemy(e){
   const p=state.player; let dmg=p.atk, crit=false;
   if(Math.random()<p.crit){ dmg=Math.round(dmg*2); crit=true; }
-  e.hp-=dmg; e.flash=Date.now();
+  e.hp-=dmg; e.flash=Date.now(); AUDIO.sfx('hit');
   addFloat(e.x,e.y-0.2,(crit?'✦':'')+dmg,crit?'#ffd27f':'#fff');
   if(p.lifesteal>0){ const h=Math.ceil(dmg*p.lifesteal); p.hp=Math.min(p.maxhp,p.hp+h); addFloat(p.x,p.y,'+'+h,'#3fce6a'); }
   if(e.hp<=0) killEnemy(e,true);
 }
 function killEnemy(e,reward){
-  board().enemies=board().enemies.filter(x=>x!==e);
+  board().enemies=board().enemies.filter(x=>x!==e); AUDIO.sfx('enemyDie');
   if(e.kind==='finalboss'){ state.win=true; endGame(); return; }
   if(!reward) return;
   state.dayStats.kills++;
@@ -453,10 +531,10 @@ function interact(){
   for(const [x,y] of cells){
     if(x<0||y<0||x>=GRID||y>=GRID) continue; const c=t[y][x];
     if(c==='res'){ const info=TYPES[board().type]; const n=state.player.gather*(1+Math.floor(Math.random()*3));
-      addRes(state.trip,info.res||'材料',n); state.dayStats.gathered+=n; t[y][x]='floor';
+      addRes(state.trip,info.res||'材料',n); state.dayStats.gathered+=n; t[y][x]='floor'; AUDIO.sfx('pickup');
       addFloat(x,y,'+'+n,'#7fd1ff'); log('采集了 '+(info.res||'材料')+'。'); giveXP(2); checkQuests(); return; }
-    if(c==='chest'){ t[y][x]='floor'; gainCollectible(); addRes(state.trip,'遗物',3); log('打开解密宝箱！'); giveXP(5); return; }
-    if(c==='key'){ t[y][x]='floor'; const col=board().keyColor; state.keys[col]=true;
+    if(c==='chest'){ t[y][x]='floor'; AUDIO.sfx('pickup'); gainCollectible(); addRes(state.trip,'遗物',3); log('打开解密宝箱！'); giveXP(5); return; }
+    if(c==='key'){ t[y][x]='floor'; const col=board().keyColor; state.keys[col]=true; AUDIO.sfx('key');
       const got=COLORS.filter(k=>state.keys[k]).length;
       log('🗝️ 拿到'+KEYINFO[col].n+'！('+got+'/'+KEYS_NEEDED+')');
       addFloat(x,y,KEYINFO[col].n,KEYINFO[col].c); giveXP(15); state.shake=6;
@@ -487,8 +565,8 @@ function useItem(id){
   if(!state.bag[id]||state.bag[id]<=0){ log('没有该道具。'); return; }
   const p=state.player;
   if(id==='medkit'){ if(p.hp>=p.maxhp){ log('生命已满。'); return; }
-    p.hp=Math.min(p.maxhp,p.hp+40); addFloat(p.x,p.y,'+40','#3fce6a'); log('💊 使用医疗包，回复 40 生命。'); consume(id); }
-  if(id==='bomb'){ const b=board(); let hit=0;
+    p.hp=Math.min(p.maxhp,p.hp+40); AUDIO.sfx('heal'); addFloat(p.x,p.y,'+40','#3fce6a'); log('💊 使用医疗包，回复 40 生命。'); consume(id); }
+  if(id==='bomb'){ const b=board(); let hit=0; AUDIO.sfx('bomb');
     b.enemies.slice().forEach(e=>{ e.hp-=40; e.flash=Date.now(); addFloat(e.x,e.y,'40','#ff8a3f'); hit++; if(e.hp<=0) killEnemy(e,true); });
     state.shake=12; log('💣 投掷炸弹！波及 '+hit+' 个敌人。'); consume(id); }
 }
@@ -497,11 +575,11 @@ function placeItem(id,x,y){
   const b=board(),t=b.tiles;
   if(x<1||y<1||x>10||y>10||t[y][x]!=='floor'){ log('只能放在空地上。'); return; }
   if(b.enemies.some(e=>e.x===x&&e.y===y)){ log('该格有敌人。'); return; }
-  if(id==='turret'){ b.turrets.push({x,y}); t[y][x]='turret'; log('🔫 炮塔部署完成。'); addFloat(x,y,'炮塔就位','#ffcf5f'); consume(id); }
+  if(id==='turret'){ b.turrets.push({x,y}); t[y][x]='turret'; AUDIO.sfx('place'); log('🔫 炮塔部署完成。'); addFloat(x,y,'炮塔就位','#ffcf5f'); consume(id); }
   if(id==='zipline'){
     if(b.type==='base'){ log('基地已有滑索站，请在野外架设。'); return; }
     if(state.ziplineAnchor){ const a=state.ziplineAnchor; if(boards[a.macro]&&boards[a.macro].tiles[a.y][a.x]==='ziplineanchor') boards[a.macro].tiles[a.y][a.x]='floor'; }
-    state.ziplineAnchor={macro:state.player.macro,x,y}; t[y][x]='ziplineanchor';
+    state.ziplineAnchor={macro:state.player.macro,x,y}; t[y][x]='ziplineanchor'; AUDIO.sfx('place');
     log('🪢 野外滑索已架设！站到锚点上长按 H 回城。'); addFloat(x,y,'滑索就绪','#7fd1ff'); consume(id);
   }
 }
@@ -514,7 +592,7 @@ function onAnchor(){
 function doZiplineReturn(){
   if(!state.ziplineAnchor){ log('尚未架设野外滑索。'); return; }
   if(!onAnchor()){ log('需站在滑索锚点 🪢 上才能回城。'); return; }
-  const p=state.player; p.macro=4; p.x=BASE_ZIP.x; p.y=BASE_ZIP.y;
+  const p=state.player; p.macro=4; p.x=BASE_ZIP.x; p.y=BASE_ZIP.y; AUDIO.sfx('recall');
   state.telegraphs=[]; bankLoot(); log('🪢 沿滑索返回基地！');
   addFloat(p.x,p.y,'回城!','#7fd1ff'); state.shake=6;
 }
@@ -537,7 +615,7 @@ function questProgress(q){
 }
 function checkQuests(){ state.quests.forEach(q=>{ if(q.done) return;
   if((q.type==='gather'||q.type==='kill') && questProgress(q)>=q.target) completeQuest(q); }); }
-function completeQuest(q){ q.done=true; state.tokens+=q.reward.tokens; giveXP(q.reward.xp);
+function completeQuest(q){ q.done=true; state.tokens+=q.reward.tokens; AUDIO.sfx('quest'); giveXP(q.reward.xp);
   log('✅ 任务完成：'+q.desc+' 奖励 '+q.reward.tokens+'币 / '+q.reward.xp+'xp。'); }
 
 // ================= 商店 =================
@@ -563,9 +641,9 @@ function renderShop(){
   list.innerHTML=html;
 }
 function sellAll(){ let sum=0; for(const k in state.banked) sum+=state.banked[k];
-  state.tokens+=sum*2; state.banked={}; log('材料兑换为 '+sum*2+' 代币。'); renderShop(); }
+  state.tokens+=sum*2; state.banked={}; AUDIO.sfx('buy'); log('材料兑换为 '+sum*2+' 代币。'); renderShop(); }
 function buy(i){ const it=SHOP_ITEMS[i]; if(state.tokens<it.cost){ log('代币不足。'); return; }
-  state.tokens-=it.cost; it.a(); renderShop(); }
+  state.tokens-=it.cost; it.a(); AUDIO.sfx('buy'); renderShop(); }
 
 // ================= 昼夜 / 板块机制 =================
 function tickSecond(){
@@ -600,11 +678,12 @@ function enterNight(){
   state.raid={ waves:diff.raid(state.day), current:0, queue:[], spawnCd:0, betweenCd:1200, awayCd:0 };
   startWave(++state.raid.current);
   log(state.player.macro===4?'🌙 夜幕降临，基地大门关闭，第一波敌袭来袭！':'🌙 夜幕降临！野外极度危险，基地正被围攻。');
+  AUDIO.sfx('night'); AUDIO.startMusic('night');
 }
 function startWave(n){
   const r=state.raid, count=2+n, elites=n>=2?Math.floor(n/2):0, q=[];
   for(let i=0;i<elites;i++) q.push('elite'); for(let i=0;i<count;i++) q.push('mob'); shuffle(q);
-  r.queue=q; r.spawnCd=0; log('🌊 第 '+n+'/'+r.waves+' 波夜袭'+(elites>0?'（含精英 😈）':'')+'！');
+  r.queue=q; r.spawnCd=0; AUDIO.sfx('wave'); log('🌊 第 '+n+'/'+r.waves+' 波夜袭'+(elites>0?'（含精英 😈）':'')+'！');
 }
 function enterDay(){
   state.quests.forEach(q=>{ if(q.type==='survive'&&!q.done) completeQuest(q); });
@@ -615,6 +694,7 @@ function enterDay(){
   const p=state.player; if(!passable(board().tiles[p.y][p.x])){ p.x=6; p.y=6; }
   state.dayStats={kills:0,gathered:0}; genQuests();
   log('☀️ 第 '+state.day+' 天黎明，外围板块已重新洗牌（滑索需重新架设）。');
+  AUDIO.sfx('day'); AUDIO.startMusic('day');
 }
 
 // ================= BOSS =================
@@ -626,7 +706,7 @@ function updateBoss(b){
   const boss=b.enemies.find(e=>e.kind==='finalboss'); if(!boss) return;
   boss.castCd-=AI_INTERVAL; if(boss.castCd>0) return;
   const ph=boss.hp/boss.maxhp, px=state.player.x, py=state.player.y;
-  const dmg=Math.round(16*diff.monAtk*1.5);
+  const dmg=Math.round(16*diff.monAtk*1.5); AUDIO.sfx('boss');
   if(ph>0.66){ telegraphAt(px,py,1.6,900,dmg); boss.castCd=2600; log('👹 BOSS 蓄力打击，躲开红圈！'); }
   else if(ph>0.33){ boss.castStep++;
     if(boss.castStep%2===0){ telegraphAt(px,py,1.6,850,dmg); telegraphAt(randCell(),randCell(),1.5,850,dmg); telegraphAt(randCell(),randCell(),1.5,850,dmg); log('👹 BOSS 范围轰炸！'); }
@@ -692,7 +772,7 @@ function spawnRaider(kind){
   boards[4].enemies.push(e);
 }
 function damagePlayer(n){
-  const p=state.player; p.hp-=n; p.flash=Date.now(); state.shake=Math.max(state.shake,5);
+  const p=state.player; p.hp-=n; p.flash=Date.now(); state.shake=Math.max(state.shake,5); AUDIO.sfx('hurt');
   addFloat(p.x,p.y-0.3,'-'+n,'#ff5555');
   if(p.hp<=0){ log('💀 你倒下了！本次行程搜刮的资源全部损失。'); state.trip={};
     p.hp=Math.floor(p.maxhp*0.6); p.macro=4; p.x=6; p.y=6; state.telegraphs=[]; state.shake=14; }
@@ -780,7 +860,7 @@ function render(){
     ctx.save(); ctx.globalAlpha=0.55+0.4*pulse; ctx.fillStyle='#12203a'; ctx.strokeStyle='#7fd1ff'; ctx.lineWidth=2;
     roundRect(8,8,onA?188:216,28,7); ctx.fill(); ctx.stroke(); ctx.globalAlpha=1;
     ctx.fillStyle='#9fd4ff'; ctx.font='13px sans-serif'; ctx.textAlign='left'; ctx.textBaseline='middle';
-    ctx.fillText(onA?'🪢 站在锚点 · 长按 H 回城':'🪢 滑索已架 · 回到锚点 🪢 回城',16,23); ctx.restore();
+    ctx.fillText(onA?'🪢 站在锚点 · 长按 回城':'🪢 滑索已架 · 回到锚点 🪢',16,23); ctx.restore();
   }
   if(state.dragItem){ ctx.save(); ctx.fillStyle='rgba(127,209,255,.9)'; ctx.font='13px sans-serif'; ctx.textAlign='center';
     ctx.fillText('拖到空地释放放置 '+ITEMS[state.dragItem].n, W/2, 18); ctx.restore(); }
@@ -789,7 +869,7 @@ function render(){
 
 function updateHUD(){
   const p=state.player, b=board();
-  const zip=state.ziplineAnchor?(onAnchor()?'<span style="color:#7fd1ff">锚点上·长按H回城</span>':'<span style="color:#9fb0cc">已架设·回到锚点</span>'):'未架设';
+  const zip=state.ziplineAnchor?(onAnchor()?'<span style="color:#7fd1ff">锚点上·长按回城</span>':'<span style="color:#9fb0cc">已架设·回到锚点</span>'):'未架设';
   document.getElementById('charPanel').innerHTML=`
     <div class="ph"><span>🧍 个人面板</span><span class="hint">Lv.${p.level}</span></div>
     <div class="lbl"><span class="k">经验</span><span class="hint">${p.xp}/${p.xpNext}</span></div>
@@ -841,8 +921,8 @@ function isBusy(){ return state && (state.paused||state.talentPick); }
 function togglePause(){ if(!state||state.over||state.talentPick) return;
   state.paused=!state.paused; document.getElementById('pause').style.display=state.paused?'flex':'none'; last=performance.now(); }
 function quitGame(){ ['pause','overlay','talent','shop'].forEach(id=>document.getElementById(id).style.display='none');
-  state=null; canvas.style.filter='brightness(1)'; document.getElementById('start').style.display='flex'; }
-function endGame(){ state.over=true; document.getElementById('talent').style.display='none';
+  AUDIO.stopMusic(); state=null; canvas.style.filter='brightness(1)'; document.getElementById('start').style.display='flex'; }
+function endGame(){ state.over=true; document.getElementById('talent').style.display='none'; AUDIO.stopMusic(); AUDIO.sfx(state.win?'win':'lose');
   const ov=document.getElementById('overlay');
   document.getElementById('ovTitle').textContent=state.win?'🎉 通关！':'💀 失败';
   document.getElementById('ovText').textContent=state.win
@@ -896,21 +976,38 @@ canvas.addEventListener('drop',e=>{ e.preventDefault(); if(!state||!state.dragIt
   placeItem(state.dragItem,gx,gy); state.dragItem=null; render(); });
 document.addEventListener('dragend',()=>{ if(state) state.dragItem=null; });
 
-// ================= 触屏控制 =================
-let moveTimer=null;
-function startMove(dx,dy){ stopMove(); const step=()=>{ if(state&&!state.over&&!isBusy()&&!isShopOpen()){ tryMove(dx,dy); render(); } };
-  step(); moveTimer=setInterval(step,150); }
-function stopMove(){ if(moveTimer){ clearInterval(moveTimer); moveTimer=null; } }
+// ================= 触屏：浮动摇杆 + 动作键 =================
+let joyActive=false, joyDir={dx:0,dy:0}, moveTimer=null, joyId=null;
+function joyStep(){
+  if(!state||state.over||isBusy()||isShopOpen()) return;
+  if(joyDir.dx===0&&joyDir.dy===0) return;
+  tryMove(joyDir.dx,joyDir.dy); render();
+}
+function setKnob(dx,dy){ const kn=document.getElementById('joyKnob');
+  kn.style.transform=`translate(${dx*36}px,${dy*36}px)`; }
 function initTouch(){
   if(!IS_TOUCH) return;
   document.getElementById('touch').classList.add('on');
-  document.querySelectorAll('#touch .pad .tb2[data-mv]').forEach(el=>{
-    const [dx,dy]=el.getAttribute('data-mv').split(',').map(Number);
-    el.addEventListener('pointerdown',e=>{ e.preventDefault(); startMove(dx,dy); });
-    el.addEventListener('pointerup',e=>{ e.preventDefault(); stopMove(); });
-    el.addEventListener('pointerleave',()=>stopMove());
-    el.addEventListener('pointercancel',()=>stopMove());
-  });
+  const joy=document.getElementById('joy');
+  const calc=(e)=>{ const r=joy.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2;
+    let dx=e.clientX-cx, dy=e.clientY-cy; const mag=Math.hypot(dx,dy)||1; const nx=dx/mag, ny=dy/mag;
+    // 死区
+    if(mag<16){ joyDir={dx:0,dy:0}; setKnob(0,0); return; }
+    // 8方向量化：主轴优先，斜向也支持
+    let qx=0,qy=0;
+    if(Math.abs(dx)>Math.abs(dy)*0.4) qx=dx>0?1:-1;
+    if(Math.abs(dy)>Math.abs(dx)*0.4) qy=dy>0?1:-1;
+    // 单步网格移动：优先较大分量，避免同时走斜线卡墙
+    if(Math.abs(dx)>=Math.abs(dy)){ joyDir={dx:qx,dy:0}; } else { joyDir={dx:0,dy:qy}; }
+    setKnob(nx,ny);
+  };
+  joy.addEventListener('pointerdown',e=>{ e.preventDefault(); joyActive=true; joyId=e.pointerId; joy.setPointerCapture(e.pointerId);
+    calc(e); joyStep(); if(!moveTimer) moveTimer=setInterval(joyStep,160); });
+  joy.addEventListener('pointermove',e=>{ if(joyActive&&e.pointerId===joyId){ e.preventDefault(); calc(e); } });
+  const end=e=>{ if(e.pointerId===joyId){ joyActive=false; joyDir={dx:0,dy:0}; setKnob(0,0);
+    if(moveTimer){ clearInterval(moveTimer); moveTimer=null; } } };
+  joy.addEventListener('pointerup',end); joy.addEventListener('pointercancel',end); joy.addEventListener('pointerleave',end);
+
   const tap=(id,fn)=>{ const el=document.getElementById(id);
     el.addEventListener('pointerdown',e=>{ e.preventDefault(); if(state&&!state.over&&!isBusy()){ fn(); render(); } }); };
   tap('btnAttack',()=>attack());
@@ -926,15 +1023,15 @@ function initTouch(){
       const p=state.player; if(p.macro!==4){
         if(!state.ziplineAnchor) log('需先在野外架设滑索（背包🪢）。');
         else if(!onAnchor()) log('走到滑索锚点 🪢 上再长按 回城。'); } } });
-  rc.addEventListener('pointerup',e=>{ e.preventDefault(); if(state) state.hHoldStart=null; });
-  rc.addEventListener('pointerleave',()=>{ if(state) state.hHoldStart=null; });
-  rc.addEventListener('pointercancel',()=>{ if(state) state.hHoldStart=null; });
+  const rcEnd=()=>{ if(state) state.hHoldStart=null; };
+  rc.addEventListener('pointerup',rcEnd); rc.addEventListener('pointerleave',rcEnd); rc.addEventListener('pointercancel',rcEnd);
 }
 
 // ================= 启动 =================
-function startGame(mode){ diff=DIFFS[mode]; document.getElementById('start').style.display='none'; boot(mode); }
+function startGame(mode){ AUDIO.init(); AUDIO.resume(); diff=DIFFS[mode];
+  document.getElementById('start').style.display='none'; boot(mode); }
 function boot(mode){ state=initState(mode); generateDay(); recompute(); genQuests();
-  timerAcc=0; aiAcc=0; last=performance.now(); render(); }
+  timerAcc=0; aiAcc=0; last=performance.now(); AUDIO.startMusic('day'); render(); }
 function loop(now){
   const playing = state && !state.over && !state.paused && !state.talentPick;
   if(playing){ const dt=now-last; last=now; timerAcc+=dt; aiAcc+=dt;
